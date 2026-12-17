@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aschenhain 0.14 · Die Mondpforte</title><meta name="description" content="Ein kompaktes 3D-Fantasy-Abenteuer. Drei Runen und eine letzte Pforte."><meta name="theme-color" content="#17282a"><!-- Bundled Three.js MIT notice:
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aschenhain 0.15 · Die Mondpforte</title><meta name="description" content="Ein kompaktes 3D-Fantasy-Abenteuer. Drei Runen und eine letzte Pforte."><meta name="theme-color" content="#17282a"><!-- Bundled Three.js MIT notice:
 The MIT License
 
 Copyright © 2010-2024 three.js authors
@@ -55323,28 +55323,54 @@ function buildTerrain(T, scene, land, {lite=false, extraSites=[], warmth=null}={
       }
     }
   }
-  function pine(spec) {
-    const b=B(),l=spec===0?.40:spec===1?.37:.56,
-      r=spec===2?.205:spec===1?.187:.160,sides=spec===0?9:8;
-    const leanX=range(-.05,.05),leanZ=range(-.038,.052);
-    bark(b,[[0,-.018,0,.026],[0,.09,0,.0165],[leanX*.38,.48,leanZ*.44,.0105],
-      [leanX*.70,.75,leanZ*.70,.0065],[leanX,1.02,leanZ,.0015]],6);
-    for(let k=0;k<6;k++){
-      const f=k/6, y=l+.58*f+range(-.012,.013),rx=leanX*y,rz=leanZ*y,
-        w=r*(1-.83*f)*range(.84,1.13), c=[rx,y+.231-.082*f,rz], ang=range(0,PI2);
-      const ring=[],mid=[];
-      for(let i=0;i<sides;i++) {
-        const a=i/sides*PI2+ang,R=w*range(.80,1.12)*(i%2?.78:1.13);
-        const x=Math.cos(a),z=Math.sin(a);
-        ring.push([rx+x*R,y+range(-.026,.018)+(i%2?.020:-.009),rz+z*R]);
-        mid.push([rx+x*R*range(.56,.75),y+.081+range(-.012,.03),rz+z*R*.65]);
+  // Closed, individually angled boughs instead of stacked solid skirts.
+  // Stable per-spec seed: changing a mesh never moves colliders or props.
+  function crown(spec) {
+    const b=B(), local=(i,offset)=>.5+.5*Math.sin(i*12.797+offset*1.791+spec*.73);
+    const lean=spec===0?-.045:.05;
+    bark(b,[[0,-.018,0,.026],[0,.16,0,.020],[lean*.5,.53,.012,.014],
+      [lean*.76,.78,.024,.008],[lean,1,.038,.0025]],5);
+    function facet(a,c,e,center,tint){
+      const U=c.map((n,k)=>n-a[k]),V=e.map((n,k)=>n-a[k]);
+      const n=[U[1]*V[2]-U[2]*V[1],U[2]*V[0]-U[0]*V[2],U[0]*V[1]-U[1]*V[0]];
+      if(n.reduce((sum,v,k)=>sum+v*(a[k]+c[k]+e[k]-3*center[k]),0)<0)tri(b,a,e,c,tint);
+      else tri(b,a,c,e,tint);
+    }
+    const leaves=spec===2;
+    if(leaves){
+      const ochre=C(0xb68b41),amber=C(0xbfa24d),copper=C(0x86593c);
+      // Forks hold separate round crowns, with gaps showing the sky behind.
+      for(let k=0;k<6;k++){
+        const a=k*2.399, x=Math.cos(a),z=Math.sin(a),y=.61+(k%3)*.10,r=.12+.032*local(k,0);
+        const X=x*r,Z=z*r,O=[X,y+.04,Z];
+        bark(b,[[lean*.40,.42+.031*k,0,.016],[X*.63,y-.05,Z*.63,.010],[X,y+.06,Z,.0035]],4,barkWarm);
+        const ring=Array.from({length:7},(_,q)=>{
+          const u=q/7*PI2+local(k,3),w=.098+.027*local(k*7+q,2);
+          return [X+Math.cos(u)*w,y+.05+.022*local(q,4),Z+Math.sin(u)*w];
+        });
+        for(let q=0;q<7;q++){
+          const tint=ochre.clone().lerp(amber,local(k*7+q,1)*.86);
+          facet(ring[q],ring[(q+1)%7],[X*.89,y+.19,Z*.87],O,tint);
+          facet(ring[q],ring[(q+1)%7],[X,y-.03,Z],O,copper.clone().lerp(tint,.34+.43*local(q,7)));
+        }
       }
-      for(let i=0;i<sides;i++) {
-        const j=(i+1)%sides;
-        const tint=pineTeal.clone().lerp(pinelime,range(.04,.31)+f*.15).multiplyScalar(range(.80,1.16));
-        quad(b,ring[i],mid[i],mid[j],ring[j],tint);
-        tri(b,mid[i],c,mid[j],tint.clone().multiplyScalar(range(.99,1.22)));
-        if(k<4)tri(b,ring[i],ring[j],[rx,y-.048,rz],pineInk.clone().lerp(pineTeal,range(.12,.34)));
+    }else{
+      for(let k=0;k<7;k++){
+        const f=k/7,n=lite?(k>3?2:4):(k>4?3:5);
+        for(let q=0;q<n;q++){
+          const idx=k*5+q,a=q/n*PI2+k*2.18+.43*local(idx,1);
+          const ux=Math.cos(a),uz=Math.sin(a),vx=-uz,vz=ux;
+          const y=.38+.078*k+.028*local(idx,2),r=(1-.81*f)*(spec===1?.218:.188)*(.72+.42*local(idx,3));
+          const spread=r*(.33+.14*local(idx,4)),drop=r*(.18+.22*local(idx,5));
+          const P=(u,v,h)=>[lean*y+ux*u+vx*v,y+h,uz*u+vz*v];
+          const root=P(0,0,.034),tip=P(r,0,-drop),left=P(.55*r,-spread,-.2*drop),right=P(.68*r,spread,.11*drop);
+          const top=P(.35*r,0,.43*r),bottom=P(.26*r,0,-.30*r),center=P(.33*r,0,0);
+          const tint=pineTeal.clone().lerp(pinelime,.10+.55*local(idx,6)+.14*f);
+          for(const [a0,b0] of [[root,left],[left,tip],[tip,right],[right,root]]){
+            facet(a0,b0,top,center,tint.clone().multiplyScalar(.82+.21*local(idx,7)));
+            facet(a0,b0,bottom,center,pineInk.clone().lerp(tint,.37));
+          }
+        }
       }
     }
     return geo(b);
@@ -55364,14 +55390,15 @@ function buildTerrain(T, scene, land, {lite=false, extraSites=[], warmth=null}={
       tight=close?.81:range(.82,1.13);
     const w=Ht*tight*.14;
     if(!clear(x,z,w+.70)||streamD(x,z)<.97||reserve.some(([X,Z,R])=>Math.hypot(x-X,z-Z)<Math.max(1.7,(R+w)*.88)))continue;
-    const kind=rand()<.49?0:rand()<.6?1:2;
+    const pick=rand()<.49?0:rand()<.6?1:2;
+    const kind=pick===2&&(streamD(x,z)<16||f>.48)?2:pick%2;
     const y=gy(x,z)-.06;
     if(!Number.isFinite(y))continue;
     pineList[kind].push({x,y,z,yaw:range(0,PI2),sx:Ht*tight,sy:Ht,sz:Ht*tight*range(.88,1.08),
       rx:range(-.022,.023),rz:range(-.022,.023),tint:C(0xb7d4ca).lerp(C(0xfff0cc),.20+.73*f).multiplyScalar(range(.83,1.11))});
     reserve.push([x,z,w]);solids.push({x,z,radius:Ht*.022+.07});stats.trees++;
   }
-  pineList.forEach((p,i)=>batch('Kiefern / Kronenform '+(i+1),pine(i),forestMat,p,{cast:true,receive:true}));
+  pineList.forEach((p,i)=>batch(i===2?'Laubkronen / Kupferbuchen':'Kiefern / Zweigfächer '+(i+1),crown(i),forestMat,p,{cast:true,receive:true}));
   // Bake tree clumps directly into the shared ground vertex colors. The
   // grid is bounded to each crown, so no additional texture or render pass.
   const shade=new Float32Array(Y.length);
@@ -55470,7 +55497,8 @@ function buildTerrain(T, scene, land, {lite=false, extraSites=[], warmth=null}={
       const a=range(.56,1.31);t.sx=a;t.sy=a*range(.62,1.17);t.sz=a*range(.84,1.10);
       bItems.push(t);
     }else if(r<.26&&fItems.length<265&&e>.47) {
-      t.sx*=1.53;t.sy*=1.50;t.sz*=1.53;fItems.push(t);
+      t.sx*=1.70;t.sy*=1.48;t.sz*=1.70;
+      t.tint.lerp(C(moist?0x9dda8c:0xe6bc72),.52);fItems.push(t);
     }else if(gItems.length<1000&&e>=.48)gItems.push(t);
   }
   // Clumping by the wayside gives the forest a stronger scale marker when seen at walking height.

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.js';
-import { buildTerrain } from './terrain.js?v=014';
+import { buildTerrain } from './terrain.js?v=015';
 import { buildRuins } from './ruins.js';
 import { makeHero, makeGuard } from './actors.js';
 import { makeEffects } from './effects.js';
