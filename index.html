@@ -1,0 +1,143 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aschenhain · Die Mondpforte</title><meta name="description" content="Ein kompaktes 3D-Fantasy-Abenteuer. Drei Runen und eine letzte Pforte."><meta name="theme-color" content="#17282a"><link rel="stylesheet" href="./style.css"></head><body><canvas id="game" aria-label="3D-Fantasywelt Aschenhain"></canvas><noscript>Aschenhain benötigt JavaScript.</noscript><div id="ash-ui" lang="de" data-screen="title">
+  <svg class="ash-symbols" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="ash-mark" viewBox="0 0 44 50">
+        <path d="M22 1v47M9 10l13 11 13-11M9 34l13-10 13 10M22 4 5 23l17 21 17-21Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M22 12l4 11-4 12-4-12Z" fill="currentColor"/>
+        <path d="M2 19v8m40-8v8" fill="none" stroke="currentColor" stroke-width="2"/>
+      </symbol>
+      <symbol id="ash-rune" viewBox="0 0 26 34">
+        <path d="M13 1 25 17 13 33 1 17Z" fill="currentColor" fill-opacity=".09" stroke="currentColor" stroke-width="1.4"/>
+        <path d="M13 7v20m0-7L7 14m6 2 6-5" fill="none" stroke="currentColor" stroke-width="2"/>
+      </symbol>
+      <symbol id="ash-blade" viewBox="0 0 32 32">
+        <path d="m11 18 2-4L24 3l5-1-1 6-11 11-3 2M8 15l9 9m-6-3-7 7-1-1 7-7m-8 6 4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2"/>
+        <path d="m14 18 12-12" stroke="currentColor" stroke-width="1"/>
+      </symbol>
+      <symbol id="ash-dash" viewBox="0 0 32 32">
+        <path d="M13 3 6 16l8 13m7-24-6 11 7 11M3 16h26l-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"/>
+      </symbol>
+      <symbol id="ash-hand" viewBox="0 0 32 32">
+        <path d="M9 19V9c0-3 4-3 4 0v7V5c0-3 4-3 4 0v11-9c0-3 4-3 4 0v10-6c0-3 4-3 4 0v9q0 4-3 7l-.5 2h-10L10 26 4 19c-2-3 1-5 3-3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <section id="ash-title" class="ash-screen ash-title" aria-labelledby="ash-title-name">
+    <div class="ash-intro">
+      <div class="ash-emblem" aria-hidden="true"><span></span><svg><use href="#ash-mark"/></svg><span></span></div>
+      <h1 id="ash-title-name">Aschenhain</h1>
+      <p>Drei Runen. Eine letzte Pforte.</p>
+    </div>
+    <div class="ash-actions">
+      <button id="start-game" class="ash-gold" type="button">Spiel starten <span aria-hidden="true">→</span></button>
+      <button id="continue-game" class="ash-quiet" type="button" hidden>Fortsetzen</button>
+      <button id="info-game" class="ash-quiet" type="button"><span class="ash-help-icon" aria-hidden="true">?</span>Steuerung</button>
+    </div>
+  </section>
+
+  <div id="ash-play" hidden><div id="ash-nav" aria-label="Nächstes Ziel"><i aria-hidden="true">↑</i><span></span></div>
+    <section class="ash-hud" aria-label="Spielstand">
+      <div class="ash-vitals">
+        <div class="ash-hp-row">
+          <span id="ash-zone">Aschenhain</span>
+          <span id="ash-hp-number" aria-hidden="true"></span>
+        </div>
+        <div id="ash-health" role="meter" aria-label="Lebenspunkte" aria-valuenow="100" aria-valuemax="100" aria-valuemin="0"><div></div></div>
+        <div id="ash-stamina" role="meter" aria-label="Ausweichbereitschaft" aria-valuenow="100" aria-valuemax="100" aria-valuemin="0"><div></div></div>
+      </div>
+      <div id="ash-runes" aria-live="polite">
+        <span class="ash-rune-icons" aria-hidden="true"><svg><use href="#ash-rune"/></svg><svg><use href="#ash-rune"/></svg><svg><use href="#ash-rune"/></svg></span>
+        <span id="ash-rune-text">0 / 3 Runen</span>
+      </div>
+      <button id="map-game" type="button" aria-label="Weltkarte öffnen" title="Karte (M)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Zm6-2v16m6-14v16"/></svg>
+      </button>
+      <button id="pause-game" type="button" aria-label="Spiel pausieren und Steuerung öffnen" title="Pause (Esc)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="3" d="M8 5v14m8-14v14"/></svg>
+      </button>
+    </section>
+    <div id="ash-boss" hidden><div><strong>Der Mondhirsch</strong><span id="ash-boss-phase"></span></div><div id="ash-boss-hp" role="meter" aria-label="Lebenspunkte des Mondhirschs" aria-valuemin="0" aria-valuemax="7" aria-valuenow="7"><i></i></div></div>
+    <div id="ash-alerts" role="status" aria-live="polite" aria-atomic="true">
+      <p id="ash-message" hidden></p>
+      <p id="ash-prompt" hidden><span class="ash-key">E</span><span class="ash-tap">Aktion</span><span id="ash-prompt-text"></span></p>
+    </div>
+    <div id="ash-pads" aria-label="Touchsteuerung">
+      <div id="ash-stick" role="group" aria-label="Ziehen zum Bewegen">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M46 10l4-5 4 5Zm0 80 4 5 4-5ZM10 46l-5 4 5 4Zm80 0 5 4-5 4Z"/></svg>
+        <div id="ash-knob"></div>
+      </div>
+      <div id="ash-buttons">
+        <button id="ash-attack" type="button" aria-label="Angreifen"><svg aria-hidden="true"><use href="#ash-blade"/></svg>Angriff</button>
+        <button id="ash-dodge" type="button" aria-label="Ausweichen"><svg aria-hidden="true"><use href="#ash-dash"/></svg>Ausweichen</button>
+        <button id="ash-interact" type="button" aria-label="Interagieren"><svg aria-hidden="true"><use href="#ash-hand"/></svg>Aktion</button>
+      </div>
+    </div>
+  </div>
+
+  <section id="ash-pause" class="ash-screen ash-modal" role="dialog" aria-modal="true" aria-labelledby="ash-pause-name" tabindex="-1" hidden>
+    <div class="ash-card">
+      <svg class="ash-sigil" aria-hidden="true"><use href="#ash-mark"/></svg>
+      <h2 id="ash-pause-name">Pause</h2>
+      <div class="ash-actions">
+        <button id="resume-game" class="ash-gold" type="button">Weiterspielen</button>
+        <button id="quality-game" class="ash-quiet" type="button">Grafik: Flüssig</button><button id="pause-info" class="ash-quiet" type="button">Steuerung</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="ash-map" class="ash-screen ash-modal" role="dialog" aria-modal="true" aria-labelledby="ash-map-title" tabindex="-1" hidden>
+    <div class="ash-map-panel">
+      <header><div><p id="ash-map-region">DER VERGESSENE FORST</p><h2 id="ash-map-title">Karte des Hains</h2></div><button id="map-back" class="ash-quiet" type="button">Schließen</button></header>
+      <svg id="ash-atlas" viewBox="-73 -73 146 146" role="img" aria-label="Karte mit Spielerposition, drei Schreinen, Lager und Mondpforte">
+        <defs><pattern id="ash-grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#baddbd" stroke-opacity=".14" stroke-width=".28"/></pattern></defs>
+        <rect x="-73" y="-73" width="146" height="146" fill="#192b24"/>
+        <g id="ash-atlas-forest"></g><rect x="-73" y="-73" width="146" height="146" fill="url(#ash-grid)"/>
+        <path id="ash-atlas-water"/><path id="ash-atlas-trails"/>
+        <g id="ash-atlas-places"></g>
+        <g transform="translate(60 -57)" class="atlas-north"><text y="-4">N</text><path d="M0 0 2.8 7 0 5-2.8 7Z"/></g>
+        <circle id="ash-atlas-you" r="2" fill="#fff2b0" stroke="#171e17" stroke-width=".7"/>
+      </svg>
+      <svg id="court-atlas" viewBox="-20 -20 40 40" aria-label="Sternenhof mit Altar, drei Zeichen und eigener Position" role="img" hidden>
+        <rect x="-20" y="-20" width="40" height="40" fill="#192239"/>
+        <rect x="-14.5" y="-17.5" width="29" height="35" rx="1" fill="#35445c" stroke="#ad9d76" stroke-width=".28"/>
+        <path d="M0 17V-12.5 M-12-3H12" fill="none" stroke="#ab9d79" stroke-width=".26" stroke-dasharray=".4 .36"/>
+        <path d="M0-14 1.45-12.5 0-11-1.45-12.5Z" fill="#f3d9a2"/>
+        <g><text x="0" y="-15.2">Altar</text>
+          <text x="7" y="-4.8">Mond</text><text x="0" y="1.5">Wurzel</text><text x="-7" y="-4.8">Flamme</text>
+        </g>
+        <circle id="court-atlas-0" class="court-mark" cx="7" cy="-3" r=".8"/>
+        <circle id="court-atlas-1" class="court-mark" cx="0" cy="3" r=".8"/>
+        <circle id="court-atlas-2" class="court-mark" cx="-7" cy="-3" r=".8"/>
+        <circle id="court-atlas-you" r=".63" fill="#fff2b0" stroke="#171e17" stroke-width=".21"/>
+      </svg>
+      <p class="atlas-legend" id="atlas-hint">● Du · ◇ Rune offen · ◆ Rune geborgen</p>
+    </div>
+  </section>
+
+  <section id="ash-help" class="ash-screen ash-modal" role="dialog" aria-modal="true" aria-labelledby="ash-help-name" tabindex="-1" hidden>
+    <div class="ash-card">
+      <h2 id="ash-help-name">Steuerung</h2>
+      <dl>
+        <div><dt>Bewegen</dt><dd><span class="ash-key">WASD / Pfeile</span><span class="ash-tap">Stick links</span></dd></div>
+        <div><dt>Angreifen</dt><dd><span class="ash-key">Leertaste</span><span class="ash-tap">Angriff</span></dd></div>
+        <div><dt>Ausweichen</dt><dd><span class="ash-key">Umschalt</span><span class="ash-tap">Ausweichen</span></dd></div>
+        <div><dt>Interagieren</dt><dd><span class="ash-key">E</span><span class="ash-tap">Aktion</span></dd></div>
+        <div><dt>Weltkarte</dt><dd><span class="ash-key">M</span><span class="ash-tap">Karte oben</span></dd></div>
+        <div><dt>Pause</dt><dd><span class="ash-key">Esc</span><span class="ash-tap">Oben rechts</span></dd></div>
+      </dl>
+      <p class="ash-tip">Der helle Balken füllt sich, bis du wieder ausweichen kannst.</p>
+      <button id="help-back" type="button" class="ash-gold">Zurück</button>
+    </div>
+  </section>
+
+  <section id="ash-end" class="ash-screen ash-modal" role="dialog" aria-modal="true" aria-labelledby="ash-end-name" tabindex="-1" hidden>
+    <div class="ash-card">
+      <svg class="ash-sigil" aria-hidden="true"><use href="#ash-mark"/></svg>
+      <h2 id="ash-end-name">Besiegt</h2>
+      <p id="ash-end-text"></p>
+      <button id="restart-game" class="ash-gold" type="button">Erneut versuchen</button>
+    </div>
+  </section>
+</div>
+<script type="module" src="./src/game.js"></script></body></html>
