@@ -756,5 +756,5 @@ function animate(now){
  metrics.draws=renderer.info.render.calls;metrics.triangles=renderer.info.render.triangles;
 }
 setProfile(0);display(0,.1);ui.update(state);
-window.__aschenhain={state,player,metrics,useNearest:next,reset,land,guards,runeSpots,relics,boss:BOSS,trialUnits,get court(){return court;}};
+window.__aschenhain={state,player,metrics,useNearest:next,reset,land,guards,runeSpots,relics,boss:BOSS,trialUnits,rigProbe:actor.rigProbe,get court(){return court;}};
 requestAnimationFrame(animate);

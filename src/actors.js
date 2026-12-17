@@ -266,8 +266,15 @@ function attackTrace(T,root,getWeapon){
 }
 
 export function makeHero(T){
-  const object=new T.Group(), motion=joint(T,object), core=joint(T,motion), head=joint(T,core,0,1.665,-.006);
-  object.name='Travelling swordsman';
+  const object=new T.Group(), motion=joint(T,object), hips=joint(T,motion,0,.874,0),
+    core=joint(T,hips,0,-.874,0), head=joint(T,core,0,1.665,-.006);
+  object.name='Travelling swordsman';hips.name='Becken · Oberkörpergelenk';
+  // This overlap belongs to the lower body. It covers both hip pivots even
+  // when the upper torso turns and leaves the skirt opening at an angle.
+  model(T,motion,'beckenbrücke und hüftpolster',({rings,ell})=>{
+    rings([0x324046,0x354953],[[.765,.147,.105],[.857,.180,.127],[.945,.170,.111],[1.020,.139,.091]],12);
+    for(const s of [-1,1])ell(0x36454a,s*.097,.854,0,.095,.105,.094,1);
+  });
   model(T,core,'teal mantle and plated jerkin',torso).castShadow=true;
   model(T,head,'pointed raven hood',hood);
   const arms=[],legs=[];let weaponGrip;
@@ -284,8 +291,43 @@ export function makeHero(T){
   }
   const drape=cloak(T,core),flash=attackTrace(T,object,()=>weaponGrip);
   const smooth=(x)=>{const a=clamp(x);return a*a*(3-2*a);};
+  const right=arms[1],down=new T.Vector3(0,-1,0),target=new T.Vector3(),axis=new T.Vector3(),
+    bend=new T.Vector3(),elbow=new T.Vector3(),foreDir=new T.Vector3(),worldBlade=new T.Vector3();
+  const invHip=new T.Quaternion(),aIK=new T.Quaternion(),bIK=new T.Quaternion(),
+    localBlade=new T.Quaternion(),parentQ=new T.Quaternion(),invArm=new T.Quaternion();
+  function aimBlade(f){
+    // Solve the existing two fixed-length arm segments to a front-facing wrist path.
+    const action=smooth((f-.19)/.47),blend=smooth((f-.035)/.165)*(1-smooth((f-.70)/.25));
+    target.set(mix(.49,-.19,action),mix(1.47,1.11,action)+.063*Math.sin(action*Math.PI),
+      -.23-.27*Math.sin(action*Math.PI*.72));
+    invHip.copy(hips.quaternion).invert();
+    target.sub(hips.position).applyQuaternion(invHip).sub(core.position).sub(right.a.position);
+    const dist=clamp(target.length(),.10,.499);
+    axis.copy(target).normalize();
+    bend.set(.81,.37,.11).addScaledVector(axis,-bend.dot(axis)).normalize();
+    const A=.279,B=.239,proj=(A*A-B*B+dist*dist)/(2*dist);
+    elbow.copy(axis).multiplyScalar(proj).addScaledVector(bend,Math.sqrt(Math.max(0,A*A-proj*proj)));
+    aIK.setFromUnitVectors(down,foreDir.copy(elbow).normalize());
+    invArm.copy(aIK).invert();
+    bIK.setFromUnitVectors(down,foreDir.copy(axis).multiplyScalar(dist).sub(elbow).normalize().applyQuaternion(invArm));
+    right.a.quaternion.slerp(aIK,blend);right.b.quaternion.slerp(bIK,blend);
+    const sweep=mix(.96,-1.03,action),tilt=mix(.34,-.25,action);
+    worldBlade.set(Math.sin(sweep),tilt,-Math.cos(sweep)).normalize();
+    localBlade.setFromUnitVectors(down,worldBlade);
+    parentQ.copy(motion.quaternion).multiply(hips.quaternion).multiply(right.a.quaternion).multiply(right.b.quaternion).invert();
+    localBlade.premultiply(parentQ);
+    weaponGrip.quaternion.slerp(localBlade,blend);
+  }
+  // The regression check reads numeric landmarks, never mutates the skeleton.
+  function rigProbe(){
+    object.updateMatrixWorld(true);
+    const pt=(o,x=0,y=0,z=0)=>object.worldToLocal(o.localToWorld(new T.Vector3(x,y,z)));
+    return {grip:pt(weaponGrip).toArray(),tip:pt(weaponGrip,0,-.734,0).toArray(),
+      pelvis:pt(hips).toArray(),thighs:legs.map(l=>pt(l.a).toArray())};
+  }
+
   let speed=0,phase=0,anim=0,fall=0;
-  return {object,update(state={},dt=0,t=0){
+  return {object,rigProbe,update(state={},dt=0,t=0){
     const step=clamp(Number(dt)||0,0,.08);
     anim+=step;t=Number(t)||anim;
     const roll=state.dodge>0?clamp(1-state.dodge/.28):0;
@@ -317,18 +359,19 @@ export function makeHero(T){
       blade.a.rotation.y-=.40*guard;blade.a.rotation.z-=.88*guard;blade.b.rotation.x-=.87*guard;
     }
     if(weaponGrip)weaponGrip.rotation.set(.275-.15*cut-.54*guard,.14*twist,.105+.46*twist+.79*guard);
-    core.rotation.x=.15*speed+.30*cut-.22*wind-.17*hurt;
-    core.rotation.y=.095*Math.sin(phase)*speed+.80*twist;
-    core.rotation.z=.048*Math.sin(phase)*speed-.11*hurt;
+    hips.rotation.x=.11*speed+.19*cut-.11*wind-.12*hurt;
+    hips.rotation.y=.068*Math.sin(phase)*speed+.48*twist;
+    hips.rotation.z=.035*Math.sin(phase)*speed-.07*hurt;
     head.rotation.x=-.075*speed+.019*Math.sin(t*2.7)-.16*cut;
-    head.rotation.y=-core.rotation.y*.58;
+    head.rotation.y=-hips.rotation.y*.58;
     fall=mix(fall,dead?1:0,1-Math.exp(-8*step));motion.rotation.z=fall*1.50;
     // A low shoulder dip keeps the character readable and above the ground.
     // The game moves the root already; the pose must not add another lunge.
     motion.rotation.x=-.80*jump;motion.position.z=0;
     motion.rotation.z+=.19*jump;
     motion.position.y=Math.abs(Math.sin(phase))*speed*.036+Math.sin(t*2.15)*.01*(1-speed)-.21*fall-.16*jump;
-    drape(speed*(1-fall)+jump*.25,core.rotation.y,t);
+    if(striking)aimBlade(f);
+    drape(speed*(1-fall)+jump*.25,hips.rotation.y,t);
     flash(striking?f:0);
   }};
 }
