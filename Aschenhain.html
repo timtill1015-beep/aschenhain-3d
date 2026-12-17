@@ -55115,7 +55115,25 @@ function buildTerrain(T, scene, land, {lite=false, extraSites=[]}={}) {
   meshGround.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   meshGround.setIndex(ib);meshGround.computeVertexNormals();
   const stoneGround=mat({map:terrGrain(),emissive:0x12251e,emissiveIntensity:.23});
-  const bottom=new T.Mesh(meshGround,stoneGround);bottom.receiveShadow=true;track('Waldgrund / Höhenmodell & Lehmpfade',bottom);
+  // Keep the original shared positions and full-world normals at every tile edge.
+  // Only indices and bounds differ, so seams cannot open and the distant tiles
+  // are not submitted when they sit outside the camera frustum.
+  const tile=lite?19:28;
+  for(let z=0;z<N;z+=tile)for(let x=0;x<N;x+=tile){
+    const tiles=new T.BufferGeometry(),indices=[];
+    for(const [key,value] of Object.entries(meshGround.attributes))tiles.setAttribute(key,value);
+    const ex=Math.min(x+tile,N),ez=Math.min(z+tile,N);
+    let ymin=Infinity,ymax=-Infinity;
+    for(let j=z;j<=ez;j++)for(let i=x;i<=ex;i++){
+      const a=j*(N+1)+i,y=Y[a];ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);
+      if(j<ez&&i<ex){const b=a+1,c=a+N+1;indices.push(a,c,b,b,c,c+1);}
+    }
+    tiles.setIndex(indices);
+    const lo=new T.Vector3(coord(x),ymin,coord(z)),hi=new T.Vector3(coord(ex),ymax,coord(ez));
+    tiles.boundingBox=new T.Box3(lo,hi);tiles.boundingSphere=tiles.boundingBox.getBoundingSphere(new T.Sphere());
+    const bottom=new T.Mesh(tiles,stoneGround);bottom.receiveShadow=true;
+    track('Waldgrund / Kachel '+x+':'+z,bottom);
+  }
   function gy(x,z) {
     const xp=clamp((x+M)/cell,0,N-.00001),zp=clamp((z+M)/cell,0,N-.00001);
     const i=xp|0,j=zp|0,a=xp-i,b=zp-j,k=j*(N+1)+i;
@@ -57669,13 +57687,15 @@ function animate(now){
   acc=0;
   if(finishT>0)finishT=Math.max(0,finishT-dt);
  }
- display(now*.001,dt);
+ const minGap=!state.started?32:input.pause||state.won||state.dead?78:0;
+ const paintDelta=now-lastPaint;
+ if(paintDelta<minGap)return;
+ lastPaint=now;
+ display(now*.001,minGap?Math.min(.08,paintDelta*.001):dt);
  if(++hudFrame%5===0||!updateHud){
   updateHud=1;state.hp=player.hp;state.ds=Math.round(1000/Math.max(1,metrics.frameMs));
   ui.update(state);updateCompass();
  }
- const minGap=!state.started?32:input.pause||state.won||state.dead?78:0;
- if(now-lastPaint<minGap)return;lastPaint=now;
  renderer.render(state.chapter==='court'?court.scene:scene,camera);
  metrics.draws=renderer.info.render.calls;metrics.triangles=renderer.info.render.triangles;
 }

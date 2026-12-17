@@ -639,13 +639,15 @@ function animate(now){
   acc=0;
   if(finishT>0)finishT=Math.max(0,finishT-dt);
  }
- display(now*.001,dt);
+ const minGap=!state.started?32:input.pause||state.won||state.dead?78:0;
+ const paintDelta=now-lastPaint;
+ if(paintDelta<minGap)return;
+ lastPaint=now;
+ display(now*.001,minGap?Math.min(.08,paintDelta*.001):dt);
  if(++hudFrame%5===0||!updateHud){
   updateHud=1;state.hp=player.hp;state.ds=Math.round(1000/Math.max(1,metrics.frameMs));
   ui.update(state);updateCompass();
  }
- const minGap=!state.started?32:input.pause||state.won||state.dead?78:0;
- if(now-lastPaint<minGap)return;lastPaint=now;
  renderer.render(state.chapter==='court'?court.scene:scene,camera);
  metrics.draws=renderer.info.render.calls;metrics.triangles=renderer.info.render.triangles;
 }
