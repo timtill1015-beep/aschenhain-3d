@@ -74,13 +74,13 @@ export function setupUI(){
     if(e.code==='KeyM'&&!e.repeat&&(screen==='play'||screen==='map')){e.preventDefault();toggleMap();return;}
     if(screen!=='play'){
       if(e.key==='Tab'&&screen!=='title'){
-        const buttons=screens[screen].querySelectorAll('button:not(:disabled)');
+        const buttons=screens[screen].querySelectorAll('button:not(:disabled), select:not(:disabled)');
         const first=buttons[0],last=buttons[buttons.length-1];
         if(first&&(document.activeElement===screens[screen]||document.activeElement===(e.shiftKey?first:last))){
           e.preventDefault();(e.shiftKey?last:first).focus();
         }
       }
-      if(e.key==='Enter'&&!e.repeat&&e.target?.tagName!=='BUTTON'){
+      if(e.key==='Enter'&&!e.repeat&&!e.target?.matches?.('button, select')){
         const action={title:$('continue-game').hidden?'start-game':'continue-game',map:'map-back',pause:'resume-game',help:'help-back',end:'restart-game'}[screen];
         if(action){e.preventDefault();$(action).click();}
       }

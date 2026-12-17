@@ -215,12 +215,12 @@ THE SOFTWARE.
 #ash-ui #map-game{flex:none;width:44px;height:44px;border:1px solid #efd6ac78;border-radius:50%;background:#10201ca8}
 #ash-ui #map-game svg{width:20px;height:20px}
 #ash-ui #ash-map{background:#101a16;pointer-events:auto}
-#ash-ui .ash-map-panel{width:min(100%,520px,calc(100dvh - 130px));display:grid;gap:8px;min-width:0}
+#ash-ui .ash-map-panel{width:min(100%,520px,calc(100dvh - 222px));display:grid;gap:8px;min-width:0}
 #ash-ui .ash-map-panel header{display:flex;justify-content:space-between;align-items:center;gap:10px}
 #ash-ui .ash-map-panel h2{font:400 clamp(24px,5vw,36px)/1.1 var(--serif)}
 #ash-ui .ash-map-panel header p{font-size:10px;letter-spacing:.18em;color:#e5c998;margin-bottom:3px}
 #ash-ui #map-back{padding:0 12px;border:1px solid #d5bc8a7a;border-radius:5px}
-#ash-ui :is(#ash-atlas,#court-atlas){width:100%;height:auto;max-height:calc(100dvh - 145px);border:1px solid #bca676a1;border-radius:6px;box-shadow:0 12px 35px #0005}
+#ash-ui :is(#ash-atlas,#court-atlas){width:100%;height:auto;max-height:calc(100dvh - 200px);border:1px solid #bca676a1;border-radius:6px;box-shadow:0 12px 35px #0005}
 #ash-ui #ash-atlas-water{fill:none;stroke:#77b7bc;stroke-width:1.55;opacity:.72}
 #ash-ui #ash-atlas-trails{fill:none;stroke:#c6a674;stroke-width:1.1;stroke-linecap:round;opacity:.86}
 #ash-ui #ash-atlas text{font:600 4.1px Georgia,serif;fill:#ffedc7;stroke:#14201a;stroke-width:.7;paint-order:stroke;stroke-linejoin:round;text-anchor:middle}
@@ -231,7 +231,7 @@ THE SOFTWARE.
 @media (max-height:480px) and (orientation:landscape){
  #ash-ui .ash-map-panel{width:min(690px,100%);grid-template-columns:1fr minmax(0,calc(100dvh - 44px));align-items:center;column-gap:20px}
  #ash-ui .ash-map-panel header{flex-direction:column;align-items:flex-start}
- #ash-ui :is(#ash-atlas,#court-atlas){grid-area:1/2/3/3;max-height:calc(100dvh - 44px)}
+ #ash-ui :is(#ash-atlas,#court-atlas){grid-area:1/2/4/3;max-height:calc(100dvh - 44px)}
  #ash-ui .atlas-legend{justify-content:flex-start}
 }
 #ash-ui .ash-title .ash-actions{flex-wrap:wrap}
@@ -270,6 +270,22 @@ body:has(#ash-practice:not([hidden])) #ash-nav{display:none}
 @media(orientation:portrait){
  #ash-ui.ash-touch #ash-practice:not([hidden]) ~ #ash-alerts{top:calc(var(--top) + 132px)}
 }
+
+#ash-ui #ash-atlas-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;text-align:left}
+#ash-ui #ash-atlas-controls label{grid-column:1/-1;color:#f4d8a6;font-size:12px}
+#ash-ui #ash-destination{min-width:0;width:100%;height:44px;background:#1a3027;color:#fff0cd;border:1px solid #d5bc8a7a;border-radius:5px;font:inherit;padding:0 6px}
+#ash-ui #ash-follow{grid-row:2;grid-column:2;padding:0 10px;border:1px solid #d5bc8a7a;border-radius:5px}
+#ash-ui #ash-destination-info{grid-row:3;grid-column:1/-1;color:#e3ddbd;font-size:12px;line-height:1.35;min-height:17px}
+#ash-ui #ash-atlas-waypoint{pointer-events:none;fill:none;stroke:#9cffd2;stroke-width:.73}
+#ash-ui #ash-atlas-waypoint line{stroke-dasharray:1.7 1.5;opacity:.8}
+#ash-nav.pinned{background:#102e24e8;color:#adfbd3}
+@media (max-height:480px) and (orientation:landscape){
+ #ash-ui #ash-atlas-controls{grid-template-columns:minmax(0,1fr)}
+ #ash-ui #ash-follow{grid-row:4;grid-column:1;justify-self:start}
+}
+
+#ash-ui #ash-atlas g.unexplored{opacity:.69}
+#ash-ui #ash-atlas-controls[hidden]{display:none}
 </style></head><body><canvas id="game" aria-label="3D-Fantasywelt Aschenhain"></canvas><noscript>Aschenhain benötigt JavaScript.</noscript><div id="ash-ui" lang="de" data-screen="title">
   <svg class="ash-symbols" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false">
     <defs>
@@ -380,6 +396,7 @@ body:has(#ash-practice:not([hidden])) #ash-nav{display:none}
         <g id="ash-atlas-forest"></g><rect x="-73" y="-73" width="146" height="146" fill="url(#ash-grid)"/>
         <path id="ash-atlas-water"/><path id="ash-atlas-trails"/>
         <g id="ash-atlas-places"></g>
+        <g id="ash-atlas-waypoint" aria-hidden="true" visibility="hidden"><line/><circle r="4.3"/></g>
         <g transform="translate(60 -57)" class="atlas-north"><text y="-4">N</text><path d="M0 0 2.8 7 0 5-2.8 7Z"/></g>
         <circle id="ash-atlas-you" r="2" fill="#fff2b0" stroke="#171e17" stroke-width=".7"/>
       </svg>
@@ -396,6 +413,12 @@ body:has(#ash-practice:not([hidden])) #ash-nav{display:none}
         <circle id="court-atlas-2" class="court-mark" cx="-7" cy="-3" r=".8"/>
         <circle id="court-atlas-you" r=".63" fill="#fff2b0" stroke="#171e17" stroke-width=".21"/>
       </svg>
+      <div id="ash-atlas-controls">
+        <label for="ash-destination">Reiseziel</label>
+        <select id="ash-destination"></select>
+        <p id="ash-destination-info" aria-live="polite"></p>
+        <button id="ash-follow" class="ash-quiet" type="button">Weitergehen</button>
+      </div>
       <p class="atlas-legend" id="atlas-hint">● Du · ◇ Rune offen · ◆ Rune geborgen</p>
     </div>
   </section>
@@ -56811,13 +56834,13 @@ function setupUI(){
     if(e.code==='KeyM'&&!e.repeat&&(screen==='play'||screen==='map')){e.preventDefault();toggleMap();return;}
     if(screen!=='play'){
       if(e.key==='Tab'&&screen!=='title'){
-        const buttons=screens[screen].querySelectorAll('button:not(:disabled)');
+        const buttons=screens[screen].querySelectorAll('button:not(:disabled), select:not(:disabled)');
         const first=buttons[0],last=buttons[buttons.length-1];
         if(first&&(document.activeElement===screens[screen]||document.activeElement===(e.shiftKey?first:last))){
           e.preventDefault();(e.shiftKey?last:first).focus();
         }
       }
-      if(e.key==='Enter'&&!e.repeat&&e.target?.tagName!=='BUTTON'){
+      if(e.key==='Enter'&&!e.repeat&&!e.target?.matches?.('button, select')){
         const action={title:$('continue-game').hidden?'start-game':'continue-game',map:'map-back',pause:'resume-game',help:'help-back',end:'restart-game'}[screen];
         if(action){e.preventDefault();$(action).click();}
       }
@@ -57516,6 +57539,42 @@ function saveCheckpoint(i,inner=false){
 const atlas=document.getElementById('ash-map');
 const svg=(kind)=>document.createElementNS('http://www.w3.org/2000/svg',kind);
 const placeMarks=[],sideMarks=[];let mineMark;
+const destination=document.getElementById('ash-destination');
+const destinationInfo=document.getElementById('ash-destination-info');
+const wayInk=document.getElementById('ash-atlas-waypoint');
+const waypointList=[
+ ...runeSpots.map((p,i)=>({...p,status:()=>state.collected.has(i)?'Rune geborgen':'Rune noch offen',hint:'Die Wächter beim Schrein binden seine Rune.'})),
+ {...GATE,name:'Mondpforte',status:()=>state.opened?'Offen':state.nRunes+'/3 Runen',hint:'Drei Runen öffnen den Weg zum Mondhirsch.'},
+ {...camp,name:'Kohlenwacht',status:()=>'',hint:'Am Feuer kannst du rasten und dich heilen.'},
+ ...relics.map((p,i)=>({...p,status:()=>state.relics.has(i)?'Relikt geborgen':state.discoveries.has(i)?'Entdeckt':'Unerkundet',hint:'Hier wartet ein Relikt. Beim Bergen erhältst du +8 Max-LP.'})),
+ {...cavePoints.entrance,name:'Erlenstollen',visible:()=>state.mineFound,status:()=>state.mineLoot?'Wurzelherz geborgen':'Entdeckt',hint:'Im Stollen wartet ein Schleusenrätsel.'}
+];
+let waypoint=null,selectedTargetSignature='';
+function drawWaypoint(){
+ const selected=waypoint===null?null:waypointList[waypoint];
+ const entries=waypointList.map((p,i)=>[i,p.name,p.status(),p.visible?.()??true]).filter(e=>e[3]);
+ const signature=JSON.stringify(entries);
+ if(signature!==selectedTargetSignature){
+  selectedTargetSignature=signature;
+  const auto=new Option('Automatisch: Hauptziel','');
+  destination.replaceChildren(auto,...entries.map(([i,name,status])=>new Option(name+(status?' · '+status:''),String(i))));
+ }
+ destination.value=waypoint===null?'':String(waypoint);
+ wayInk.setAttribute('visibility',selected?'visible':'hidden');
+ if(selected){
+  const [line,ring]=wayInk.children;
+  for(const [key,value] of Object.entries({x1:player.x,z1:player.z,x2:selected.x,z2:selected.z}))line.setAttribute(key.replace('z','y'),value.toFixed(2));
+  ring.setAttribute('cx',selected.x);ring.setAttribute('cy',selected.z);
+  const meters=Math.round(Math.hypot(selected.x-player.x,selected.z-player.z));
+  destinationInfo.textContent=meters+' m Luftlinie. '+selected.hint;
+ }else destinationInfo.textContent='Wähle einen Ort, um ihn im Kompass zu markieren.';
+}
+destination.addEventListener('change',()=>{
+ const next=destination.value===''?null:Number(destination.value);
+ waypoint=next!==null&&waypointList[next]&&(waypointList[next].visible?.()??true)?next:null;
+ drawWaypoint();
+});
+document.getElementById('ash-follow').addEventListener('click',()=>document.getElementById('map-back').click());
 let atlasReady=false;
 function buildAtlas(){
  // Paths and river come from the same world data as the playable terrain.
@@ -57549,6 +57608,7 @@ function drawAtlas(){
  if(!atlasReady)buildAtlas();
  const inside=state.chapter==='court';
  document.getElementById('ash-atlas').toggleAttribute('hidden',inside);
+ document.getElementById('ash-atlas-controls').hidden=inside;
  document.getElementById('court-atlas').toggleAttribute('hidden',!inside);
  document.getElementById('ash-map-title').textContent=inside?'Karte des Sternenhofs':'Karte des Hains';
  document.getElementById('ash-map-region').textContent=inside?'HINTER DER MONDPFORTE':'DER VERGESSENE FORST';
@@ -57558,11 +57618,12 @@ function drawAtlas(){
   for(let i=0;i<3;i++)document.getElementById('court-atlas-'+i).classList.toggle('done',state.constellation.includes(i));
   return;
  }
- for(const [i,[tag,dot]] of sideMarks.entries()){tag.style.display=state.discoveries.has(i)?'':'none';dot.classList.toggle('done',state.relics.has(i));}
+ for(const [i,[tag,dot]] of sideMarks.entries()){tag.classList.toggle('unexplored',!state.discoveries.has(i));dot.classList.toggle('done',state.relics.has(i));}
  document.getElementById('atlas-hint').textContent+=' · '+state.relics.size+'/3 Relikte';
  mineMark.style.display=state.mineFound?'':'none';mineMark.firstElementChild.classList.toggle('done',state.mineLoot);
  const you=document.getElementById('ash-atlas-you');
  you.setAttribute('cx',player.x.toFixed(1));you.setAttribute('cy',player.z.toFixed(1));
+ drawWaypoint();
  placeMarks.forEach((m,i)=>m.classList.toggle('done',i===4||i===3&&state.opened||state.collected.has(i)));
 }
 const continueGame=document.getElementById('continue-game');
@@ -57581,6 +57642,7 @@ function updateCompass(){
   else if(state.mineLevers.size===2)target=cavePoints.loot;
   else target=cavePoints.levers.find((_,i)=>!state.mineLevers.has(i));
  }else if(state.chapter==='court')target=court.altar;
+ else if(waypoint!==null)target=waypointList[waypoint];
  else if(state.nRunes===3)target={...GATE,name:'Mondpforte'};
  else for(let i=0;i<runeSpots.length;i++){
   if(state.collected.has(i))continue;
@@ -57589,8 +57651,10 @@ function updateCompass(){
  }
  if(!target||!navName||!navArrow)return;
  const dx=target.x-player.x,dz=target.z-player.z,m=Math.round(Math.hypot(dx,dz));
- const label=target.name+' · '+m+' m',heading=Math.round(Math.atan2(dx,-dz)*180/Math.PI);
+ const pinned=state.chapter==='forest'&&waypoint!==null;
+ const label=target.name+' · '+(pinned&&m<=3?'Ziel erreicht':m+' m'),heading=Math.round(Math.atan2(dx,-dz)*180/Math.PI);
  if(label!==lastNav){lastNav=label;navName.textContent=label;}
+ navName.parentElement.classList.toggle('pinned',pinned);
  if(heading!==lastHeading){lastHeading=heading;navArrow.style.transform='rotate('+heading+'deg)';}
 }
 const zone=(x,z)=>z< -41?'Die Mondpforte':x< -37?'Nebelbach':z>34?'Die Kohlenwacht':x>18?'Die Glutlichtung':z< -12?'Die Echostufen':'Der Aschenhain';
@@ -58052,7 +58116,7 @@ function reset(saved=null){
  Object.assign(state,{won:false,dead:false,nRunes:0,opened:false,hp:100,elapsed:0,guardLeft:guards.length,near:'',zone:'Die Kohlenwacht'});
  Object.assign(BOSS,{hp:BOSS.maxHp,mode:'dormant',hold:0,wound:0,turn:0,angle:0,attack:'wave'});
  Object.assign(state,{bossMode:BOSS.mode,bossHp:BOSS.hp});
- state.collected.clear();state.relics.clear();state.discoveries.clear();player.maxHp=state.maxHp=100;input.pause=false;input.x=0;input.z=0;input.attack=input.dodge=input.interact=input.parry=false;
+ waypoint=null;state.collected.clear();state.relics.clear();state.discoveries.clear();player.maxHp=state.maxHp=100;input.pause=false;input.x=0;input.z=0;input.attack=input.dodge=input.interact=input.parry=false;
  finishT=0;closest=null;
  if(saved){
   for(const i of saved.runes)state.collected.add(i);

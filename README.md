@@ -12,7 +12,7 @@ Betreten des Hofes wird erneut gespeichert; das Rätsel startet beim Laden
 am Anfang, ohne dass der Boss noch einmal besiegt werden muss.
 
 Abseits der Hauptpfade warten Erlenmühle, Köhlerlager und Rabenwarte.
-Entdeckte Orte erscheinen auf der Karte. Jedes geborgene Relikt erzählt
+Im Atlas sind diese Orte markiert. Jedes geborgene Relikt erzählt
 ein Stück der Geschichte, erhöht das Lebensmaximum um acht Punkte und wird
 auch ohne gefundene Rune gespeichert.
 
@@ -27,6 +27,11 @@ sowie die Nachtproben-Bestzeit bleiben unverändert.
 Bei der Erlenmühle liegt der **Erlenstollen**. Öffne das Gitter über
 zwei getrennte Schieber und hole das Wurzelherz. Es gibt +12 maximale LP,
 ist einmalig und wird im selben lokalen Spielstand gespeichert.
+
+Über **M** oder die Kartentaste kannst du ein Reiseziel wählen. Die
+gestrichelte Linie zeigt die Luftlinie, keinen begehbaren Pfad. Der
+Kompass führt dich zum gewählten Ort, bis du wieder auf „Automatisch“
+schaltest. Der Erlenstollen wird erst nach der Entdeckung auswählbar.
 
 ## Spielen
 

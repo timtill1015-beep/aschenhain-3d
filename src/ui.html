@@ -108,6 +108,7 @@
         <g id="ash-atlas-forest"></g><rect x="-73" y="-73" width="146" height="146" fill="url(#ash-grid)"/>
         <path id="ash-atlas-water"/><path id="ash-atlas-trails"/>
         <g id="ash-atlas-places"></g>
+        <g id="ash-atlas-waypoint" aria-hidden="true" visibility="hidden"><line/><circle r="4.3"/></g>
         <g transform="translate(60 -57)" class="atlas-north"><text y="-4">N</text><path d="M0 0 2.8 7 0 5-2.8 7Z"/></g>
         <circle id="ash-atlas-you" r="2" fill="#fff2b0" stroke="#171e17" stroke-width=".7"/>
       </svg>
@@ -124,6 +125,12 @@
         <circle id="court-atlas-2" class="court-mark" cx="-7" cy="-3" r=".8"/>
         <circle id="court-atlas-you" r=".63" fill="#fff2b0" stroke="#171e17" stroke-width=".21"/>
       </svg>
+      <div id="ash-atlas-controls">
+        <label for="ash-destination">Reiseziel</label>
+        <select id="ash-destination"></select>
+        <p id="ash-destination-info" aria-live="polite"></p>
+        <button id="ash-follow" class="ash-quiet" type="button">Weitergehen</button>
+      </div>
       <p class="atlas-legend" id="atlas-hint">● Du · ◇ Rune offen · ◆ Rune geborgen</p>
     </div>
   </section>

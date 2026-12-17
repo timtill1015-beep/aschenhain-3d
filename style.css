@@ -191,12 +191,12 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#18282d;col
 #ash-ui #map-game{flex:none;width:44px;height:44px;border:1px solid #efd6ac78;border-radius:50%;background:#10201ca8}
 #ash-ui #map-game svg{width:20px;height:20px}
 #ash-ui #ash-map{background:#101a16;pointer-events:auto}
-#ash-ui .ash-map-panel{width:min(100%,520px,calc(100dvh - 130px));display:grid;gap:8px;min-width:0}
+#ash-ui .ash-map-panel{width:min(100%,520px,calc(100dvh - 222px));display:grid;gap:8px;min-width:0}
 #ash-ui .ash-map-panel header{display:flex;justify-content:space-between;align-items:center;gap:10px}
 #ash-ui .ash-map-panel h2{font:400 clamp(24px,5vw,36px)/1.1 var(--serif)}
 #ash-ui .ash-map-panel header p{font-size:10px;letter-spacing:.18em;color:#e5c998;margin-bottom:3px}
 #ash-ui #map-back{padding:0 12px;border:1px solid #d5bc8a7a;border-radius:5px}
-#ash-ui :is(#ash-atlas,#court-atlas){width:100%;height:auto;max-height:calc(100dvh - 145px);border:1px solid #bca676a1;border-radius:6px;box-shadow:0 12px 35px #0005}
+#ash-ui :is(#ash-atlas,#court-atlas){width:100%;height:auto;max-height:calc(100dvh - 200px);border:1px solid #bca676a1;border-radius:6px;box-shadow:0 12px 35px #0005}
 #ash-ui #ash-atlas-water{fill:none;stroke:#77b7bc;stroke-width:1.55;opacity:.72}
 #ash-ui #ash-atlas-trails{fill:none;stroke:#c6a674;stroke-width:1.1;stroke-linecap:round;opacity:.86}
 #ash-ui #ash-atlas text{font:600 4.1px Georgia,serif;fill:#ffedc7;stroke:#14201a;stroke-width:.7;paint-order:stroke;stroke-linejoin:round;text-anchor:middle}
@@ -207,7 +207,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#18282d;col
 @media (max-height:480px) and (orientation:landscape){
  #ash-ui .ash-map-panel{width:min(690px,100%);grid-template-columns:1fr minmax(0,calc(100dvh - 44px));align-items:center;column-gap:20px}
  #ash-ui .ash-map-panel header{flex-direction:column;align-items:flex-start}
- #ash-ui :is(#ash-atlas,#court-atlas){grid-area:1/2/3/3;max-height:calc(100dvh - 44px)}
+ #ash-ui :is(#ash-atlas,#court-atlas){grid-area:1/2/4/3;max-height:calc(100dvh - 44px)}
  #ash-ui .atlas-legend{justify-content:flex-start}
 }
 #ash-ui .ash-title .ash-actions{flex-wrap:wrap}
@@ -246,3 +246,19 @@ body:has(#ash-practice:not([hidden])) #ash-nav{display:none}
 @media(orientation:portrait){
  #ash-ui.ash-touch #ash-practice:not([hidden]) ~ #ash-alerts{top:calc(var(--top) + 132px)}
 }
+
+#ash-ui #ash-atlas-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;text-align:left}
+#ash-ui #ash-atlas-controls label{grid-column:1/-1;color:#f4d8a6;font-size:12px}
+#ash-ui #ash-destination{min-width:0;width:100%;height:44px;background:#1a3027;color:#fff0cd;border:1px solid #d5bc8a7a;border-radius:5px;font:inherit;padding:0 6px}
+#ash-ui #ash-follow{grid-row:2;grid-column:2;padding:0 10px;border:1px solid #d5bc8a7a;border-radius:5px}
+#ash-ui #ash-destination-info{grid-row:3;grid-column:1/-1;color:#e3ddbd;font-size:12px;line-height:1.35;min-height:17px}
+#ash-ui #ash-atlas-waypoint{pointer-events:none;fill:none;stroke:#9cffd2;stroke-width:.73}
+#ash-ui #ash-atlas-waypoint line{stroke-dasharray:1.7 1.5;opacity:.8}
+#ash-nav.pinned{background:#102e24e8;color:#adfbd3}
+@media (max-height:480px) and (orientation:landscape){
+ #ash-ui #ash-atlas-controls{grid-template-columns:minmax(0,1fr)}
+ #ash-ui #ash-follow{grid-row:4;grid-column:1;justify-self:start}
+}
+
+#ash-ui #ash-atlas g.unexplored{opacity:.69}
+#ash-ui #ash-atlas-controls[hidden]{display:none}

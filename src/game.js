@@ -194,6 +194,42 @@ function saveCheckpoint(i,inner=false){
 const atlas=document.getElementById('ash-map');
 const svg=(kind)=>document.createElementNS('http://www.w3.org/2000/svg',kind);
 const placeMarks=[],sideMarks=[];let mineMark;
+const destination=document.getElementById('ash-destination');
+const destinationInfo=document.getElementById('ash-destination-info');
+const wayInk=document.getElementById('ash-atlas-waypoint');
+const waypointList=[
+ ...runeSpots.map((p,i)=>({...p,status:()=>state.collected.has(i)?'Rune geborgen':'Rune noch offen',hint:'Die Wächter beim Schrein binden seine Rune.'})),
+ {...GATE,name:'Mondpforte',status:()=>state.opened?'Offen':state.nRunes+'/3 Runen',hint:'Drei Runen öffnen den Weg zum Mondhirsch.'},
+ {...camp,name:'Kohlenwacht',status:()=>'',hint:'Am Feuer kannst du rasten und dich heilen.'},
+ ...relics.map((p,i)=>({...p,status:()=>state.relics.has(i)?'Relikt geborgen':state.discoveries.has(i)?'Entdeckt':'Unerkundet',hint:'Hier wartet ein Relikt. Beim Bergen erhältst du +8 Max-LP.'})),
+ {...cavePoints.entrance,name:'Erlenstollen',visible:()=>state.mineFound,status:()=>state.mineLoot?'Wurzelherz geborgen':'Entdeckt',hint:'Im Stollen wartet ein Schleusenrätsel.'}
+];
+let waypoint=null,selectedTargetSignature='';
+function drawWaypoint(){
+ const selected=waypoint===null?null:waypointList[waypoint];
+ const entries=waypointList.map((p,i)=>[i,p.name,p.status(),p.visible?.()??true]).filter(e=>e[3]);
+ const signature=JSON.stringify(entries);
+ if(signature!==selectedTargetSignature){
+  selectedTargetSignature=signature;
+  const auto=new Option('Automatisch: Hauptziel','');
+  destination.replaceChildren(auto,...entries.map(([i,name,status])=>new Option(name+(status?' · '+status:''),String(i))));
+ }
+ destination.value=waypoint===null?'':String(waypoint);
+ wayInk.setAttribute('visibility',selected?'visible':'hidden');
+ if(selected){
+  const [line,ring]=wayInk.children;
+  for(const [key,value] of Object.entries({x1:player.x,z1:player.z,x2:selected.x,z2:selected.z}))line.setAttribute(key.replace('z','y'),value.toFixed(2));
+  ring.setAttribute('cx',selected.x);ring.setAttribute('cy',selected.z);
+  const meters=Math.round(Math.hypot(selected.x-player.x,selected.z-player.z));
+  destinationInfo.textContent=meters+' m Luftlinie. '+selected.hint;
+ }else destinationInfo.textContent='Wähle einen Ort, um ihn im Kompass zu markieren.';
+}
+destination.addEventListener('change',()=>{
+ const next=destination.value===''?null:Number(destination.value);
+ waypoint=next!==null&&waypointList[next]&&(waypointList[next].visible?.()??true)?next:null;
+ drawWaypoint();
+});
+document.getElementById('ash-follow').addEventListener('click',()=>document.getElementById('map-back').click());
 let atlasReady=false;
 function buildAtlas(){
  // Paths and river come from the same world data as the playable terrain.
@@ -227,6 +263,7 @@ function drawAtlas(){
  if(!atlasReady)buildAtlas();
  const inside=state.chapter==='court';
  document.getElementById('ash-atlas').toggleAttribute('hidden',inside);
+ document.getElementById('ash-atlas-controls').hidden=inside;
  document.getElementById('court-atlas').toggleAttribute('hidden',!inside);
  document.getElementById('ash-map-title').textContent=inside?'Karte des Sternenhofs':'Karte des Hains';
  document.getElementById('ash-map-region').textContent=inside?'HINTER DER MONDPFORTE':'DER VERGESSENE FORST';
@@ -236,11 +273,12 @@ function drawAtlas(){
   for(let i=0;i<3;i++)document.getElementById('court-atlas-'+i).classList.toggle('done',state.constellation.includes(i));
   return;
  }
- for(const [i,[tag,dot]] of sideMarks.entries()){tag.style.display=state.discoveries.has(i)?'':'none';dot.classList.toggle('done',state.relics.has(i));}
+ for(const [i,[tag,dot]] of sideMarks.entries()){tag.classList.toggle('unexplored',!state.discoveries.has(i));dot.classList.toggle('done',state.relics.has(i));}
  document.getElementById('atlas-hint').textContent+=' · '+state.relics.size+'/3 Relikte';
  mineMark.style.display=state.mineFound?'':'none';mineMark.firstElementChild.classList.toggle('done',state.mineLoot);
  const you=document.getElementById('ash-atlas-you');
  you.setAttribute('cx',player.x.toFixed(1));you.setAttribute('cy',player.z.toFixed(1));
+ drawWaypoint();
  placeMarks.forEach((m,i)=>m.classList.toggle('done',i===4||i===3&&state.opened||state.collected.has(i)));
 }
 const continueGame=document.getElementById('continue-game');
@@ -259,6 +297,7 @@ function updateCompass(){
   else if(state.mineLevers.size===2)target=cavePoints.loot;
   else target=cavePoints.levers.find((_,i)=>!state.mineLevers.has(i));
  }else if(state.chapter==='court')target=court.altar;
+ else if(waypoint!==null)target=waypointList[waypoint];
  else if(state.nRunes===3)target={...GATE,name:'Mondpforte'};
  else for(let i=0;i<runeSpots.length;i++){
   if(state.collected.has(i))continue;
@@ -267,8 +306,10 @@ function updateCompass(){
  }
  if(!target||!navName||!navArrow)return;
  const dx=target.x-player.x,dz=target.z-player.z,m=Math.round(Math.hypot(dx,dz));
- const label=target.name+' · '+m+' m',heading=Math.round(Math.atan2(dx,-dz)*180/Math.PI);
+ const pinned=state.chapter==='forest'&&waypoint!==null;
+ const label=target.name+' · '+(pinned&&m<=3?'Ziel erreicht':m+' m'),heading=Math.round(Math.atan2(dx,-dz)*180/Math.PI);
  if(label!==lastNav){lastNav=label;navName.textContent=label;}
+ navName.parentElement.classList.toggle('pinned',pinned);
  if(heading!==lastHeading){lastHeading=heading;navArrow.style.transform='rotate('+heading+'deg)';}
 }
 const zone=(x,z)=>z< -41?'Die Mondpforte':x< -37?'Nebelbach':z>34?'Die Kohlenwacht':x>18?'Die Glutlichtung':z< -12?'Die Echostufen':'Der Aschenhain';
@@ -730,7 +771,7 @@ function reset(saved=null){
  Object.assign(state,{won:false,dead:false,nRunes:0,opened:false,hp:100,elapsed:0,guardLeft:guards.length,near:'',zone:'Die Kohlenwacht'});
  Object.assign(BOSS,{hp:BOSS.maxHp,mode:'dormant',hold:0,wound:0,turn:0,angle:0,attack:'wave'});
  Object.assign(state,{bossMode:BOSS.mode,bossHp:BOSS.hp});
- state.collected.clear();state.relics.clear();state.discoveries.clear();player.maxHp=state.maxHp=100;input.pause=false;input.x=0;input.z=0;input.attack=input.dodge=input.interact=input.parry=false;
+ waypoint=null;state.collected.clear();state.relics.clear();state.discoveries.clear();player.maxHp=state.maxHp=100;input.pause=false;input.x=0;input.z=0;input.attack=input.dodge=input.interact=input.parry=false;
  finishT=0;closest=null;
  if(saved){
   for(const i of saved.runes)state.collected.add(i);
