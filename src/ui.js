@@ -8,7 +8,7 @@ export function setupUI(){
   const moves=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
   const actions={Space:'attack',ShiftLeft:'dodge',ShiftRight:'dodge',KeyE:'interact',KeyQ:'parry'};
   let screen='title',back='title',pid=null,cx=0,cy=0,radius=1,sx=0,sz=0,previousHp=-1,previousMax=-1,previousRunes=-1;
-  let runes=0,previousStamina=-1,previousParry=-1,bossHealth=-1,isTrial=false;
+  let runes=0,previousStamina=-1,previousParry=-1,bossHealth=-1,isTrial=false,inMine=false;
   const stamina=$('ash-stamina'),pm=$('ash-parry-meter'),hint=$('ash-prompt');
   const setText=(node,s)=>{if(node.textContent!==s)node.textContent=s;};
   const hide=(node,value)=>{if(node.hidden!==value)node.hidden=value;};
@@ -48,7 +48,7 @@ export function setupUI(){
     else if(screen==='pause'||screen==='map')show('play');
     else if(screen==='help')show(back);
   }
-  function toggleMap(){if(isTrial)return;if(screen==='play')show('map');else if(screen==='map')show('play');}
+  function toggleMap(){if(isTrial||inMine)return;if(screen==='play')show('map');else if(screen==='map')show('play');}
   $('map-game').addEventListener('click',toggleMap);
   $('map-back').addEventListener('click',toggleMap);
   $('practice-game').addEventListener('click',()=>show('play'));
@@ -160,17 +160,18 @@ export function setupUI(){
     root.classList.toggle('ash-counter-ready',counter);
     const atk=$('ash-attack');
     if(atk.lastChild.nodeValue!==(counter?'Konter':'Angriff'))atk.lastChild.nodeValue=counter?'Konter':'Angriff';
-    hide($('ash-parry'),state.chapter==='court');hide(pm,state.chapter==='court');
+
     runes=Math.max(0,Math.min(3,Math.floor(state.nRunes||0)));
     if(runes!==previousRunes){
       previousRunes=runes;
       runeIcons.forEach((icon,i)=>icon.classList.toggle('lit',i<runes));
       setText($('ash-rune-text'),runes+' / 3 Runen');
     }
-    isTrial=state.chapter==='trial';
+    isTrial=state.chapter==='trial';inMine=state.chapter==='cave';
+    hide($('ash-parry'),state.chapter==='court'||inMine);hide(pm,state.chapter==='court'||inMine);hide($('ash-attack'),inMine);
     const practice=isTrial&&state.practiceMode;
     hide($('ash-trial'),!isTrial||practice);hide($('ash-practice'),!practice);
-    hide($('map-game'),isTrial);hide($('trial-exit'),!isTrial);
+    hide($('map-game'),isTrial||inMine);hide($('trial-exit'),!isTrial);
     hide($('ash-runes'),isTrial);hide($('ash-interact'),isTrial);
     const clock=s=>{const t=Math.max(0,Number(s)||0);return Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0');};
     if(practice){

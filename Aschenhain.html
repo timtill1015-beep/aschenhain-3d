@@ -56745,7 +56745,7 @@ function setupUI(){
   const moves=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
   const actions={Space:'attack',ShiftLeft:'dodge',ShiftRight:'dodge',KeyE:'interact',KeyQ:'parry'};
   let screen='title',back='title',pid=null,cx=0,cy=0,radius=1,sx=0,sz=0,previousHp=-1,previousMax=-1,previousRunes=-1;
-  let runes=0,previousStamina=-1,previousParry=-1,bossHealth=-1,isTrial=false;
+  let runes=0,previousStamina=-1,previousParry=-1,bossHealth=-1,isTrial=false,inMine=false;
   const stamina=$('ash-stamina'),pm=$('ash-parry-meter'),hint=$('ash-prompt');
   const setText=(node,s)=>{if(node.textContent!==s)node.textContent=s;};
   const hide=(node,value)=>{if(node.hidden!==value)node.hidden=value;};
@@ -56785,7 +56785,7 @@ function setupUI(){
     else if(screen==='pause'||screen==='map')show('play');
     else if(screen==='help')show(back);
   }
-  function toggleMap(){if(isTrial)return;if(screen==='play')show('map');else if(screen==='map')show('play');}
+  function toggleMap(){if(isTrial||inMine)return;if(screen==='play')show('map');else if(screen==='map')show('play');}
   $('map-game').addEventListener('click',toggleMap);
   $('map-back').addEventListener('click',toggleMap);
   $('practice-game').addEventListener('click',()=>show('play'));
@@ -56897,17 +56897,18 @@ function setupUI(){
     root.classList.toggle('ash-counter-ready',counter);
     const atk=$('ash-attack');
     if(atk.lastChild.nodeValue!==(counter?'Konter':'Angriff'))atk.lastChild.nodeValue=counter?'Konter':'Angriff';
-    hide($('ash-parry'),state.chapter==='court');hide(pm,state.chapter==='court');
+
     runes=Math.max(0,Math.min(3,Math.floor(state.nRunes||0)));
     if(runes!==previousRunes){
       previousRunes=runes;
       runeIcons.forEach((icon,i)=>icon.classList.toggle('lit',i<runes));
       setText($('ash-rune-text'),runes+' / 3 Runen');
     }
-    isTrial=state.chapter==='trial';
+    isTrial=state.chapter==='trial';inMine=state.chapter==='cave';
+    hide($('ash-parry'),state.chapter==='court'||inMine);hide(pm,state.chapter==='court'||inMine);hide($('ash-attack'),inMine);
     const practice=isTrial&&state.practiceMode;
     hide($('ash-trial'),!isTrial||practice);hide($('ash-practice'),!practice);
-    hide($('map-game'),isTrial);hide($('trial-exit'),!isTrial);
+    hide($('map-game'),isTrial||inMine);hide($('trial-exit'),!isTrial);
     hide($('ash-runes'),isTrial);hide($('ash-interact'),isTrial);
     const clock=s=>{const t=Math.max(0,Number(s)||0);return Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0');};
     if(practice){
@@ -57195,6 +57196,130 @@ function buildRelics(T,scene,land,sites){
 }
 
 return {relicSites,buildRelics};})();
+const PART_cave=(()=>{
+function caveLayout(){
+ return {entrance:{x:-42,z:39.4,name:'Erlenstollen'},exit:{x:0,z:13.6,name:'Ausgang'},levers:[
+  {x:-6.9,z:4.7,name:'Eichenschieber'},{x:-6.4,z:-8.5,name:'Kupferschieber'}
+ ],loot:{x:0,z:-17.3,name:'Wurzelherz'}};
+}
+function caveEntrance(T,scene,land,p){
+ const g=new T.Group();g.name='Eingang zum Erlenstollen';g.position.set(p.x,land(p.x,p.z),p.z);scene.add(g);
+ const rock=new T.MeshStandardMaterial({color:0x687a72,roughness:.92}),dark=new T.MeshBasicMaterial({color:0x142126}),gold=new T.MeshBasicMaterial({color:0xa2e9db});
+ const caveMouth=new T.Mesh(new T.PlaneGeometry(2.7,2.44),dark);
+ caveMouth.position.set(0,1.56,-.52);g.add(caveMouth);
+ const geo=new T.DodecahedronGeometry(1,0),stones=new T.InstancedMesh(geo,rock,15),o=new T.Object3D();
+ for(let i=0;i<15;i++){
+  const a=i/14*Math.PI;
+  o.position.set(1.63*Math.cos(a),.30+2.28*Math.sin(a),-.4+.21*Math.sin(i*9));
+  o.scale.set(.64,.66,.82);o.rotation.set(i*.27,i*.62,i*.48);o.updateMatrix();stones.setMatrixAt(i,o.matrix);
+  stones.setColorAt(i,new T.Color(i%3===0?0xc1cfb9:0x849b98));
+ }
+ stones.computeBoundingSphere();g.add(stones);
+ const marker=new T.Mesh(new T.OctahedronGeometry(.21,0),gold);marker.position.set(0,2.97,-.31);g.add(marker);
+ return g;
+}
+function buildCave(T,layout){
+ const scene=new T.Scene();scene.background=new T.Color(0x101b22);scene.fog=new T.FogExp2(0x152931,.038);
+ const rocks=new T.MeshStandardMaterial({color:0xffffff,roughness:.94});
+ const stone=new T.MeshStandardMaterial({color:0xffffff,roughness:.86});
+ const board=new T.MeshStandardMaterial({color:0x6a4830,roughness:.98});
+ const cyan=0x75fff0,lime=0xd4f59b;
+ const light=new T.HemisphereLight(0xb7dbe4,0x353351,1.85);
+ const key=new T.DirectionalLight(0x89b3c9,2.35);key.position.set(6,14,9);
+ const warm=new T.DirectionalLight(0xb38256,1.02);warm.position.set(-11,5,4);
+ scene.add(light,key,warm);
+ const piles=[],pavers=[],wood=[];
+ const make=(arr,x,y,z,sx,sy,sz,c,rot=0,rx=0,rz=0)=>arr.push([x,y,z,sx,sy,sz,c,rot,rx,rz]);
+ const noise=i=>{const f=Math.sin(i*12.9898+7.13)*43758.5453;return f-Math.floor(f);};
+ const block=(x,y,z,sx,sy,sz,c,a=0)=>make(pavers,x,y,z,sx,sy,sz,c,a);
+ const beam=(x,y,z,sx,sy,sz,a=0)=>make(wood,x,y,z,sx,sy,sz,0xffffff,a);
+ block(0,-.55,-2,21.2,.92,34.8,0x354953);
+ // Flagstones follow the walkable sides. The sink is deliberately not walkable.
+ for(let iz=-9;iz<8;iz++)for(let ix=-5;ix<5;ix++){
+  const x=ix*2+1,z=iz*2+.6;if(x>=3&&z<-3&&z>-14)continue;
+  const n=noise(ix+iz*17);block(x,-.084,z,1.963,.155,1.95,new T.Color(0x6f8586).multiplyScalar(.64+n*.30),0);
+ }
+ for(const s of [-1,1])for(let i=0;i<20;i++){
+  const z=-19+i*1.83;
+  make(piles,s*(11.2-noise(i+s)*.6),.42,z,1.7,1.4+noise(i*3+s)*1.3,1.65,0x61757b,i*.57,.23,.17);
+  make(piles,s*(11.6+noise(i+71)*.4),2.75,z,2.0,2.0+noise(i+44)*1.4,1.91,0x3e555e,i*.6,.52,.24);
+ }
+ for(let j=0;j<12;j++){
+  const x=-10.3+j*1.85;make(piles,x,.65,-20.4,1.54,2.1,1.42,0x4c676d,j*.35);
+  make(piles,x,3.55,-20.65,1.44,2.2,1.38,0x516a70,j*.72,.34,.7);
+ }
+ for(const z of [11,5,-1,-7,-13]){
+  for(const s of [-1,1]){
+   const x=s*8.95;beam(x,1.54,z,.32,3.1,.37);
+   beam(x,2.8,z+.38,.25,.79,.27,.12);
+   block(x,.18,z,.68,.38,.7,0x7f8882);
+  }
+  beam(0,3.11,z,18.42,.26,.38);
+  beam(0,3.33,z,18.64,.15,.25);
+ }
+ for(let i=0;i<19;i++){
+  const z=-14.1+i*.54;block(2.57,.14,z,.42,.33,.41,i%3===0?0x789592:0x536e76);
+ }
+ block(0,4.08,-14.55,20.05,.42,.66,0x557078);
+ for(let i=0;i<9;i++){
+  const x=-3.7+i*.92;block(x,.20,-14.5,.87,.41,1.18,0x748884);
+ }
+ for(const z of [12,7,2,-3,-9,-15]){
+  for(const s of [-1,1]){
+   const x=s*8.6;
+   make(piles,x,1.10,z,.26,.38,.26,0x84684f,1.1);
+  }
+ }
+ function batch(geom,material,list){
+  const m=new T.InstancedMesh(geom,material,list.length),t=new T.Object3D();
+  for(const [i,[x,y,z,sx,sy,sz,c,yaw,rx,rz]] of list.entries()){
+   t.position.set(x,y,z);t.scale.set(sx,sy,sz);t.rotation.set(rx,yaw,rz);t.updateMatrix();
+   m.setMatrixAt(i,t.matrix);m.setColorAt(i,new T.Color(c));
+  }
+  m.computeBoundingSphere();scene.add(m);
+ }
+ batch(new T.DodecahedronGeometry(1,0),rocks,piles);
+ batch(new T.BoxGeometry(1,1,1),stone,pavers);batch(new T.BoxGeometry(1,1,1),board,wood);
+ const waterT={value:0};
+ const water=new T.Mesh(new T.PlaneGeometry(7.7,10.25),new T.ShaderMaterial({
+  uniforms:{time:waterT},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform float time;varying vec2 v;void main(){float a=sin(v.x*34.+sin(v.y*14.-time*.7)*3.+time*1.45);float b=sin(v.y*45.+v.x*9.-time*1.03);float c=pow(max(0.,a*b),4.);vec3 col=mix(vec3(.045,.15,.22),vec3(.20,.49,.52),c*.79);gl_FragColor=vec4(col,1.); #include <colorspace_fragment>\n}'.replace('; #include',';\n#include')
+ }));water.rotation.x=-Math.PI*.5;water.position.set(6.83,-.045,-8.65);scene.add(water);
+ const rockCrystal=new T.OctahedronGeometry(1,0),lit=new T.MeshStandardMaterial({color:0xffffff,emissive:0x4d95a2,emissiveIntensity:.42,roughness:.34});
+ const gems=[];
+ for(let i=0;i<16;i++){
+  const x=(i%2===0?-10.05:9.78)+(noise(i+35)-.5)*.8,z=-17.5+i*1.98;
+  for(let j=0;j<3;j++)make(gems,x+(.42-noise(i+j)*.84),.55+j*.25,z+(noise(i+58+j)-.5)*1.0,.22+j*.14,.69+j*.30,.23+j*.17,j===2?cyan:0x427b96,i*.34,noise(i*2+j)*.54,j*.26);
+ }
+ for(const z of [12,7,2,-3,-9,-15])for(const x of [-8.6,8.6])make(gems,x,1.52,z,.17,.29,.17,0xfac37e,.85,0,0);
+ batch(rockCrystal,lit,gems);
+ const bars=new T.InstancedMesh(new T.BoxGeometry(.17,4.0,.19),new T.MeshStandardMaterial({color:0x93724f,metalness:.65,roughness:.49}),43);
+ const dummy=new T.Object3D();
+ for(let i=0;i<bars.count;i++){dummy.position.set(-9.45+i*.45,2,-14.55);dummy.updateMatrix();bars.setMatrixAt(i,dummy.matrix);}
+ bars.computeBoundingSphere();scene.add(bars);
+ const toggles=layout.levers.map((p,i)=>{
+  const post=new T.Mesh(new T.BoxGeometry(.71,1.4,.78),new T.MeshStandardMaterial({color:i?0x987245:0x71664a,roughness:.82}));
+  post.position.set(p.x,.69,p.z);scene.add(post);
+  const handle=new T.Mesh(new T.BoxGeometry(.15,.83,.17),new T.MeshStandardMaterial({color:0xbc855d,metalness:.49,roughness:.40}));
+  handle.position.set(p.x,1.43,p.z);scene.add(handle);
+  const tell=new T.Mesh(rockCrystal,new T.MeshBasicMaterial({color:0x85e2ef}));
+  tell.position.set(p.x,1.95,p.z);tell.scale.setScalar(.23);scene.add(tell);return {handle,tell};
+ });
+ const heart=new T.Mesh(new T.IcosahedronGeometry(.56,1),new T.MeshStandardMaterial({color:lime,emissive:0x9ccd5f,emissiveIntensity:1.75,roughness:.29}));
+ heart.position.set(layout.loot.x,1.06,layout.loot.z);scene.add(heart);
+ const plinth=new T.Mesh(new T.CylinderGeometry(.76,.92,.6,9),new T.MeshStandardMaterial({color:0x7b9880}));plinth.position.set(layout.loot.x,.29,layout.loot.z);scene.add(plinth);
+ const exit=new T.Mesh(new T.RingGeometry(.65,.78,32),new T.MeshBasicMaterial({color:0xffcf96,side:T.DoubleSide}));
+ exit.rotation.x=-Math.PI/2;exit.position.set(layout.exit.x,.055,layout.exit.z);scene.add(exit);
+ let lift=0;
+ return {scene,update(t,dt,opened,collected){
+  waterT.value=t;lift+=((opened.size===2?1:0)-lift)*Math.min(1,dt*5.5);
+  bars.visible=lift<.988;bars.scale.y=Math.max(.012,1-lift);bars.position.y=4*lift;
+  toggles.forEach(({handle,tell},i)=>{const a=opened.has(i)?1.05:-.47;handle.rotation.z+=(a-handle.rotation.z)*Math.min(1,dt*12);tell.material.color.setHex(opened.has(i)?0x9effa6:0x87bfca);});
+  heart.visible=!collected;heart.rotation.y=t*.66;heart.position.y=1.04+.19*Math.sin(t*1.65);
+ }};
+}
+
+return {caveLayout,caveEntrance,buildCave};})();
 (()=>{
 const { buildTerrain }=PART_terrain;
 const { buildRuins }=PART_ruins;
@@ -57203,6 +57328,7 @@ const { makeEffects }=PART_effects;
 const { setupUI }=PART_ui;
 const { buildCourt }=PART_court;
 const { relicSites,buildRelics }=PART_relics;
+const { caveLayout,caveEntrance,buildCave }=PART_cave;
 
 const canvas=document.getElementById('game'), TAU=Math.PI*2;
 const touch=matchMedia('(pointer:coarse)').matches;
@@ -57253,9 +57379,10 @@ const key=new T.DirectionalLight(0xffdf9a,2.6);key.position.set(-19,31,9);
 const rim=new T.DirectionalLight(0x8ac9f5,1.08);rim.position.set(13,15,-26);
 scene.add(ambient,key,rim);
 const camera=new T.PerspectiveCamera(54,1,.25,112);
-const relics=relicSites();
-const world=buildTerrain(T,scene,land,{lite:touch,extraSites:relics})||{},ruins=buildRuins(T,scene,land)||{};
+const relics=relicSites(),cavePoints=caveLayout();
+const world=buildTerrain(T,scene,land,{lite:touch,extraSites:[...relics,cavePoints.entrance]})||{},ruins=buildRuins(T,scene,land)||{};
 const sidePlaces=buildRelics(T,scene,land,relics);
+const mineMouth=caveEntrance(T,scene,land,cavePoints.entrance);
 const effects=makeEffects(T,scene,land);
 const ui=setupUI(),input=ui.input;
 const runeSpots=RENOWN;
@@ -57350,12 +57477,12 @@ const player={
  hp:100,maxHp:100,parryTime:0,parryCD:0,counterTime:0,counterTarget:null,parryFlash:0,object:actor.object
 };
 const ORDER=[1,2,0];
-let court=null,trial=null;
+let court=null,trial=null,cave=null;
 const trialUnits=[];
 const TRIAL_WAVES=[[[0,0,2],[-4,3,2]],[[0,-2,3],[-5,2,2],[5,2,2]],[[0,-5,4],[-6,0,3],[6,0,3],[0,2,3]]];
 let trialDelay=0,practiceDodge=false;
 const activeGuards=()=>state.chapter==='trial'?trialUnits:guards;
-const state={chapter:'forest',constellation:[],relics:new Set(),discoveries:new Set(),trialWave:0,trialLeft:0,trialBest:0,practiceMode:false,practiceStep:0,practiceCue:'',hp:100,maxHp:100,nRunes:0,collected:new Set(),near:'',won:false,dead:false,opened:false,message:'',zone:'Die Kohlenwacht',quality:'Flüssig',started:false,guardLeft:guards.length,stamina:1,parryReady:1,counterReady:false,elapsed:0,bossMode:'dormant',bossHp:7,bossMax:7};
+const state={chapter:'forest',constellation:[],relics:new Set(),discoveries:new Set(),trialWave:0,trialLeft:0,trialBest:0,practiceMode:false,practiceStep:0,practiceCue:'',mineLevers:new Set(),mineFound:false,mineLoot:false,hp:100,maxHp:100,nRunes:0,collected:new Set(),near:'',won:false,dead:false,opened:false,message:'',zone:'Die Kohlenwacht',quality:'Flüssig',started:false,guardLeft:guards.length,stamina:1,parryReady:1,counterReady:false,elapsed:0,bossMode:'dormant',bossHp:7,bossMax:7};
 const metrics={draws:0,triangles:0,frameMs:0,dpr:1};
 const vCam=new T.Vector3(),vLook=new T.Vector3();
 const qualitys=['Flüssig','Sparsam','Scharf'];
@@ -57373,7 +57500,7 @@ function readCheckpoint(){
  try{
   const c=JSON.parse(localStorage.getItem(SAVE));
   if(!c||!Array.isArray(c.runes)||c.runes.length>3||new Set(c.runes).size!==c.runes.length||
-     c.runes.some(i=>!Number.isInteger(i)||i<0||i>2)||(c.runes.length>0&&!c.runes.includes(c.last))||(!c.runes.length&&!(Array.isArray(c.relics)&&c.relics.length))||!Number.isFinite(c.elapsed)||c.elapsed<0)return null;
+     c.runes.some(i=>!Number.isInteger(i)||i<0||i>2)||(c.runes.length>0&&!c.runes.includes(c.last))||(!c.runes.length&&!(Array.isArray(c.relics)&&c.relics.length)&&c.mineLoot!==true)||!Number.isFinite(c.elapsed)||c.elapsed<0)return null;
   return c;
  }catch{return null;}
 }
@@ -57382,13 +57509,13 @@ function clearCheckpoint(){
  try{localStorage.removeItem(SAVE);}catch{}
 }
 function saveCheckpoint(i,inner=false){
- checkpoint={runes:[...state.collected],last:i,elapsed:state.elapsed,inner,relics:[...state.relics],discoveries:[...state.discoveries]};
+ checkpoint={runes:[...state.collected],last:i,elapsed:state.elapsed,inner,relics:[...state.relics],discoveries:[...state.discoveries],mineLoot:state.mineLoot};
  state.hasCheckpoint=true;
  try{localStorage.setItem(SAVE,JSON.stringify(checkpoint));}catch{canSave=false;}
 }
 const atlas=document.getElementById('ash-map');
 const svg=(kind)=>document.createElementNS('http://www.w3.org/2000/svg',kind);
-const placeMarks=[],sideMarks=[];
+const placeMarks=[],sideMarks=[];let mineMark;
 let atlasReady=false;
 function buildAtlas(){
  // Paths and river come from the same world data as the playable terrain.
@@ -57412,6 +57539,10 @@ function buildAtlas(){
   const dot=svg('circle');dot.setAttribute('r','2.05');dot.setAttribute('class','atlas-side');
   tag.append(dot,label);document.getElementById('ash-atlas-places').append(tag);sideMarks.push([tag,dot]);
  }
+ mineMark=svg('g');mineMark.setAttribute('transform','translate('+path(cavePoints.entrance.x,cavePoints.entrance.z)+')');
+ const lab=svg('text');lab.setAttribute('y','7');lab.textContent='Erlenstollen';
+ const icon=svg('path');icon.setAttribute('d','M-2.6 1.8v-2l.8-1.6L0-2.6l1.8.8.8 1.6v2Z');icon.setAttribute('class','atlas-side');
+ mineMark.append(icon,lab);document.getElementById('ash-atlas-places').append(mineMark);
  atlasReady=true;
 }
 function drawAtlas(){
@@ -57429,6 +57560,7 @@ function drawAtlas(){
  }
  for(const [i,[tag,dot]] of sideMarks.entries()){tag.style.display=state.discoveries.has(i)?'':'none';dot.classList.toggle('done',state.relics.has(i));}
  document.getElementById('atlas-hint').textContent+=' · '+state.relics.size+'/3 Relikte';
+ mineMark.style.display=state.mineFound?'':'none';mineMark.firstElementChild.classList.toggle('done',state.mineLoot);
  const you=document.getElementById('ash-atlas-you');
  you.setAttribute('cx',player.x.toFixed(1));you.setAttribute('cy',player.z.toFixed(1));
  placeMarks.forEach((m,i)=>m.classList.toggle('done',i===4||i===3&&state.opened||state.collected.has(i)));
@@ -57444,7 +57576,11 @@ const navArrow=document.querySelector('#ash-nav i'),navName=document.querySelect
 let lastNav='',lastHeading=Infinity;
 function updateCompass(){
  let target=null,min=Infinity;
- if(state.chapter==='court')target=court.altar;
+ if(state.chapter==='cave'){
+  if(state.mineLoot)target=cavePoints.exit;
+  else if(state.mineLevers.size===2)target=cavePoints.loot;
+  else target=cavePoints.levers.find((_,i)=>!state.mineLevers.has(i));
+ }else if(state.chapter==='court')target=court.altar;
  else if(state.nRunes===3)target={...GATE,name:'Mondpforte'};
  else for(let i=0;i<runeSpots.length;i++){
   if(state.collected.has(i))continue;
@@ -57463,6 +57599,13 @@ function playFx(type,x=player.x,y=player.y+1,z=player.z){if(state.chapter==='for
 function nearest(){
  let hit=null,best=Infinity;
  if(state.chapter==='trial')return null;
+ if(state.chapter==='cave'){
+  for(const [i,p] of [...cavePoints.levers,cavePoints.exit,cavePoints.loot].entries()){
+   const d=(p.x-player.x)**2+(p.z-player.z)**2;
+   if(d<best&&d<2.55**2){best=d;hit={kind:['mine-lever','mine-lever','mine-exit','mine-loot'][i],p,i};}
+  }
+  return hit;
+ }
  if(state.chapter==='court'){
   for(const [i,p] of [...court.spots,court.altar].entries()){
    const d=(p.x-player.x)**2+(p.z-player.z)**2;
@@ -57480,6 +57623,8 @@ function nearest(){
   const d=(p.x-player.x)**2+(p.z-player.z)**2;
   if(!state.relics.has(i)&&d<best&&d<2.65**2){best=d;hit={kind:'relic',p,i};}
  }
+ const e=cavePoints.entrance,ed=(e.x-player.x)**2+(e.z+1-player.z)**2;
+ if(ed<best&&ed<2.7**2){best=ed;hit={kind:'mine-entry',p:e};}
  const d=(GATE.x-player.x)**2+(GATE.z+1.6-player.z)**2;
  if(d<best&&d<4.2**2)hit={kind:'gate',p:GATE};
  const rest=(camp.x-player.x)**2+(camp.z-player.z)**2;
@@ -57490,6 +57635,22 @@ function runeGuarded(i){return guards.some(g=>g.rune===i&&g.hp>0);}
 function next(){
  closest=nearest();const target=closest;
  if(!target||state.won||state.dead||!state.started||input.pause)return false;
+ if(target.kind==='mine-entry'){enterMine();return true;}
+ if(target.kind==='mine-exit'){leaveMine();return true;}
+ if(target.kind==='mine-lever'){
+  if(state.mineLevers.has(target.i)){notice('Dieser Schieber ist bereits eingerastet.',2.4);return false;}
+  state.mineLevers.add(target.i);effects.sound?.('parry');
+  notice(state.mineLevers.size===2?'Beide Schieber sind eingerastet. Das Gitter hebt sich.':target.p.name+' eingerastet. Such den zweiten Schieber.',4.2);
+  return true;
+ }
+ if(target.kind==='mine-loot'){
+  if(state.mineLoot){notice('Das Wurzelherz hast du bereits geborgen.',3);return false;}
+  if(state.mineLevers.size!==2){notice('Zwei Schieber lösen das Gitter.',3);return false;}
+  state.mineLoot=true;player.maxHp=state.maxHp=maxLife();player.hp=state.hp=player.maxHp;
+  saveCheckpoint(checkpoint?.last??null);effects.sound?.('rune');
+  notice('Wurzelherz geborgen · +12 maximale LP. Kehre an die Oberfläche zurück.',5.5);
+  return true;
+ }
  if(target.kind==='altar'){
   if(state.constellation.length===3){win();return true;}
   notice('In den Stein gemeißelt: „Erst die Wurzel, dann die Flamme, zuletzt der Mond.“',7);
@@ -57507,7 +57668,7 @@ function next(){
  }
  if(target.kind==='relic'){
   state.relics.add(target.i);state.discoveries.add(target.i);
-  player.maxHp=state.maxHp=100+8*state.relics.size;player.hp=Math.min(player.maxHp,player.hp+22);
+  player.maxHp=state.maxHp=maxLife();player.hp=Math.min(player.maxHp,player.hp+22);
   state.hp=player.hp;playFx('rune',target.p.x,land(target.p.x,target.p.z)+1.1,target.p.z);
   saveCheckpoint(checkpoint?.last??null);
   notice(target.p.relic+' · +8 Max-LP. '+target.p.lore,8);return true;
@@ -57629,6 +57790,23 @@ function resolveStrike(){
   }
  }
 }
+const maxLife=()=>100+8*state.relics.size+(state.mineLoot?12:0);
+function enterMine(){
+ cave??=buildCave(T,cavePoints);
+ state.chapter='cave';state.mineFound=true;state.mineLevers.clear();
+ if(state.mineLoot){state.mineLevers.add(0);state.mineLevers.add(1);}
+ cave.scene.add(actor.object,heroShadow);
+ Object.assign(player,{x:0,z:11.0,y:0,dx:0,dz:0,angle:0,hurt:0,stagger:0,roll:0,rollCD:0,parryTime:0,parryFlash:0,counterTime:0,counterTarget:null});
+ state.zone='Der Erlenstollen';state.near='';closest=null;placeCamera(1);
+ effects.sound?.('gate');notice('Zwei Schieber öffnen das Gitter. Der Ausgang bleibt hinter dir.',5);
+}
+function leaveMine(){
+ const {x,z}=cavePoints.entrance;
+ state.chapter='forest';scene.add(actor.object,heroShadow);
+ Object.assign(player,{x,z:z+2.65,y:land(x,z+2.65),dx:0,dz:0,angle:Math.PI});
+ state.zone=zone(player.x,player.z);state.near='';closest=null;placeCamera(1);
+ notice(state.mineLoot?'Das Wurzelherz bleibt bei dir.':'Du bist wieder bei der Erlenmühle.',4);
+}
 function enterCourt(restored=false){
  if(state.chapter==='court')return;
  court??=buildCourt(T);
@@ -57641,6 +57819,12 @@ function enterCourt(restored=false){
 }
 const playerGround=(x,z)=>state.chapter==='forest'?land(x,z):0;
 function blocked(x,z){
+ if(state.chapter==='cave'){
+  if(Math.abs(x)>9.7||z<-19||z>15.1)return true;
+  if(x>2.65&&z<-3.40&&z>-13.92)return true;
+  if(state.mineLevers.size<2&&Math.abs(z+14.55)<.55)return true;
+  return cavePoints.levers.some(p=>(p.x-x)**2+(p.z-z)**2<.62**2);
+ }
  if(state.chapter==='trial')return Math.abs(x)>11.5||Math.abs(z)>16.8;
  if(state.chapter==='court'){
   if(Math.abs(x)>11.5||Math.abs(z)>16.8)return true;
@@ -57669,7 +57853,7 @@ function stepPlayer(dt){
  if(p.counterTime===0)p.counterTarget=null;
  p.rollCD=Math.max(0,p.rollCD-dt);p.stagger=Math.max(0,p.stagger-dt);
  const ix=Number(input.x)||0,iz=Number(input.z)||0,len=Math.hypot(ix,iz),nx=ix/Math.max(1,len),nz=iz/Math.max(1,len);
- if(input.parry&&state.chapter!=='court'&&p.parryCD===0&&!p.stagger&&!p.roll&&p.attackAge>.26){
+ if(input.parry&&(state.chapter==='forest'||state.chapter==='trial')&&p.parryCD===0&&!p.stagger&&!p.roll&&p.attackAge>.26){
   p.parryTime=PARRY_WINDOW;p.parryCD=PARRY_CD;p.attackAge=1;p.attackResolved=true;
  }
  if(input.dodge&&p.rollCD<=0&&!p.stagger){
@@ -57679,7 +57863,7 @@ function stepPlayer(dt){
   }
   p.roll=.28;p.rollCD=.88;p.parryTime=0;p.rollX=len>.14?ix/len:-Math.sin(p.angle);p.rollZ=len>.14?iz/len:-Math.cos(p.angle);p.attackAge=1;p.attackResolved=true;p.angle=Math.atan2(-p.rollX,-p.rollZ);if(state.chapter!=='court')playFx('dodge',p.x,p.y+.13,p.z);
  }
- if(input.attack&&state.chapter!=='court')swing();
+ if(input.attack&&(state.chapter==='forest'||state.chapter==='trial'))swing();
  const combat=p.parryTime>0?.30:p.attackAge<.33?.43:1;
  const speed=p.roll>0?14.0:7.25*combat*(p.stagger?.42:1);
  const tx=p.roll>0?p.rollX*speed:nx*speed,tz=p.roll>0?p.rollZ*speed:nz*speed,k=1-Math.exp(-dt*(p.roll?31:16));
@@ -57862,7 +58046,7 @@ function toTitle(){
  document.body.classList.remove('in-game');
 }
 function reset(saved=null){
- state.chapter='forest';state.practiceMode=false;state.practiceCue='';state.constellation.length=0;scene.add(actor.object,heroShadow);
+ state.chapter='forest';state.mineLoot=false;state.mineFound=false;state.mineLevers.clear();state.practiceMode=false;state.practiceCue='';state.constellation.length=0;scene.add(actor.object,heroShadow);
  Object.assign(player,{x:HOME.x,z:HOME.z,y:land(HOME.x,HOME.z),angle:0,dx:0,dz:0,hp:100,hurt:0,attackAge:1,attackResolved:true,roll:0,rollCD:0,stagger:0,parryTime:0,parryCD:0,counterTime:0,counterTarget:null,parryFlash:0});
  for(const g of guards){g.x=g.homeX;g.z=g.homeZ;g.hp=g.maxHp;g.mode='watch';g.hold=0;g.wound=0;g.walk=false;}
  Object.assign(state,{won:false,dead:false,nRunes:0,opened:false,hp:100,elapsed:0,guardLeft:guards.length,near:'',zone:'Die Kohlenwacht'});
@@ -57875,7 +58059,8 @@ function reset(saved=null){
   for(const i of Array.isArray(saved.relics)?saved.relics:[])if(Number.isInteger(i)&&relics[i])state.relics.add(i);
   for(const i of Array.isArray(saved.discoveries)?saved.discoveries:[])if(Number.isInteger(i)&&relics[i])state.discoveries.add(i);
   for(const i of state.relics)state.discoveries.add(i);
-  player.hp=player.maxHp=state.hp=state.maxHp=100+8*state.relics.size;
+  state.mineLoot=saved.mineLoot===true;state.mineFound=state.mineLoot;
+  player.hp=player.maxHp=state.hp=state.maxHp=maxLife();
   for(const g of guards)if(state.collected.has(g.rune)){g.hp=0;g.mode='fallen';g.hold=-2;}
   state.nRunes=state.collected.size;state.guardLeft=guards.filter(g=>g.hp>0).length;
   state.elapsed=saved.elapsed;
@@ -57922,14 +58107,15 @@ document.addEventListener('visibilitychange',()=>{last=performance.now();acc=0;}
 function sim(dt){
  state.elapsed+=dt;
  stepPlayer(dt);if(state.chapter==='forest'){stepGuards(dt);tickBoss(dt);
+ if(!state.mineFound&&(cavePoints.entrance.x-player.x)**2+(cavePoints.entrance.z-player.z)**2<8.5**2){state.mineFound=true;notice('Ein alter Stolleneingang bei der Erlenmühle.',3.1);}
  for(const [i,p] of relics.entries())if(!state.discoveries.has(i)&&(p.x-player.x)**2+(p.z-player.z)**2<13**2){state.discoveries.add(i);notice('Entdeckt: '+p.name,3.1);}
  }else if(state.chapter==='trial')tickTrial(dt);state.bossMode=BOSS.mode;state.bossHp=BOSS.hp;
  if(input.interact)next();
  input.attack=input.interact=input.dodge=input.parry=false;
  if(state.chapter==='forest'&&state.opened&&player.z<-53.2&&player.z>-57&&Math.abs(player.x)<2.20)enterCourt();
- state.hp=player.hp;state.zone=state.chapter==='trial'?(state.practiceMode?'Training':'Nachtprobe'):state.chapter==='court'?'Der Sternenhof':zone(player.x,player.z);state.stamina=1-player.rollCD/.88;state.parryReady=1-player.parryCD/PARRY_CD;state.counterReady=player.counterTime>0;
+ state.hp=player.hp;state.zone=state.chapter==='cave'?'Der Erlenstollen':state.chapter==='trial'?(state.practiceMode?'Training':'Nachtprobe'):state.chapter==='court'?'Der Sternenhof':zone(player.x,player.z);state.stamina=1-player.rollCD/.88;state.parryReady=1-player.parryCD/PARRY_CD;state.counterReady=player.counterTime>0;
  closest=nearest();
- state.near=closest?.kind==='relic'?'Relikt bergen':closest?.kind==='sign'?'Zeichen „'+closest.p.name+'“ berühren':closest?.kind==='altar'?(state.constellation.length===3?'Sternenaltar entzünden':'Inschrift des Altars lesen'):closest?.kind==='camp'?'Am Lagerfeuer rasten':closest?.kind==='gate'?(state.opened?'Durch die Pforte treten':state.nRunes===3?BOSS.mode==='fallen'?'Mondpforte öffnen':'Mondhirsch besiegen':'Mondpforte untersuchen'):closest?.kind==='rune'?(runeGuarded(closest.i)?'Rune durch Wächter gebunden':'Rune bergen'):'';
+ state.near=closest?.kind==='mine-entry'?'Erlenstollen betreten':closest?.kind==='mine-exit'?'An die Oberfläche':closest?.kind==='mine-lever'?closest.p.name+' ziehen':closest?.kind==='mine-loot'?'Wurzelherz bergen':closest?.kind==='relic'?'Relikt bergen':closest?.kind==='sign'?'Zeichen „'+closest.p.name+'“ berühren':closest?.kind==='altar'?(state.constellation.length===3?'Sternenaltar entzünden':'Inschrift des Altars lesen'):closest?.kind==='camp'?'Am Lagerfeuer rasten':closest?.kind==='gate'?(state.opened?'Durch die Pforte treten':state.nRunes===3?BOSS.mode==='fallen'?'Mondpforte öffnen':'Mondhirsch besiegen':'Mondpforte untersuchen'):closest?.kind==='rune'?(runeGuarded(closest.i)?'Rune durch Wächter gebunden':'Rune bergen'):'';
  if(messageT>0){messageT-=dt;if(messageT<=0)state.message='';}
 }
 function display(t,dt){
@@ -57944,6 +58130,9 @@ function display(t,dt){
   parryRing.material.color.setHex(player.parryFlash>0?0xffdb94:0xabe7ff);
  }
  heroShadow.position.set(player.x,playerGround(player.x,player.z)+.105,player.z);
+ if(state.chapter==='cave'){
+  cave.update(t,dt,state.mineLevers,state.mineLoot);placeCamera(1-Math.exp(-dt*13));return;
+ }
  if(state.chapter==='court'){
   court.update(t,state.constellation,state.constellation.length===3);
   placeCamera(1-Math.exp(-dt*13));return;
@@ -57960,6 +58149,7 @@ function display(t,dt){
   if(g.warning.visible){g.warning.position.set(g.x,(challenge?0:land(g.x,g.z))+.12,g.z);g.warning.scale.setScalar(3.9+.45*Math.sin(t*22));if(state.practiceMode){g.warning.material.opacity=g.hold<=.29?1:.48;g.warning.material.color.setHex(g.hold<=.29?0xffd690:0xeba76b);}else{g.warning.material.opacity=.81;g.warning.material.color.setHex(0xeba76b);}}
  }
  if(challenge){trial.update(t,[],state.won);placeCamera(1-Math.exp(-dt*13));return;}
+ mineMouth.visible=(player.x-cavePoints.entrance.x)**2+(player.z-cavePoints.entrance.z)**2<49**2;
  sidePlaces.update(t,player.x,player.z,state.relics);
  drawBoss(t,dt);
  fire.rotation.y=t*1.35;fire.scale.y=1.13+.19*Math.sin(t*13.8)+.11*Math.sin(t*23.9);
@@ -58007,11 +58197,11 @@ function animate(now){
   updateHud=1;state.hp=player.hp;state.ds=Math.round(1000/Math.max(1,metrics.frameMs));
   ui.update(state);if(state.chapter!=='trial')updateCompass();
  }
- renderer.render(state.chapter==='trial'?trial.scene:state.chapter==='court'?court.scene:scene,camera);
+ renderer.render(state.chapter==='cave'?cave.scene:state.chapter==='trial'?trial.scene:state.chapter==='court'?court.scene:scene,camera);
  metrics.draws=renderer.info.render.calls;metrics.triangles=renderer.info.render.triangles;
 }
 setProfile(0);display(0,.1);ui.update(state);
-window.__aschenhain={state,player,metrics,useNearest:next,reset,land,guards,runeSpots,relics,boss:BOSS,trialUnits,rigProbe:actor.rigProbe,get court(){return court;}};
+window.__aschenhain={state,player,metrics,useNearest:next,reset,land,guards,runeSpots,relics,boss:BOSS,trialUnits,cavePoints,rigProbe:actor.rigProbe,get court(){return court;}};
 requestAnimationFrame(animate);
 
 })();

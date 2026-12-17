@@ -6,6 +6,7 @@ import { makeEffects } from './effects.js';
 import { setupUI } from './ui.js';
 import { buildCourt } from './court.js';
 import { relicSites,buildRelics } from './relics.js';
+import { caveLayout,caveEntrance,buildCave } from './cave.js';
 
 const canvas=document.getElementById('game'), TAU=Math.PI*2;
 const touch=matchMedia('(pointer:coarse)').matches;
@@ -56,9 +57,10 @@ const key=new T.DirectionalLight(0xffdf9a,2.6);key.position.set(-19,31,9);
 const rim=new T.DirectionalLight(0x8ac9f5,1.08);rim.position.set(13,15,-26);
 scene.add(ambient,key,rim);
 const camera=new T.PerspectiveCamera(54,1,.25,112);
-const relics=relicSites();
-const world=buildTerrain(T,scene,land,{lite:touch,extraSites:relics})||{},ruins=buildRuins(T,scene,land)||{};
+const relics=relicSites(),cavePoints=caveLayout();
+const world=buildTerrain(T,scene,land,{lite:touch,extraSites:[...relics,cavePoints.entrance]})||{},ruins=buildRuins(T,scene,land)||{};
 const sidePlaces=buildRelics(T,scene,land,relics);
+const mineMouth=caveEntrance(T,scene,land,cavePoints.entrance);
 const effects=makeEffects(T,scene,land);
 const ui=setupUI(),input=ui.input;
 const runeSpots=RENOWN;
@@ -153,12 +155,12 @@ const player={
  hp:100,maxHp:100,parryTime:0,parryCD:0,counterTime:0,counterTarget:null,parryFlash:0,object:actor.object
 };
 const ORDER=[1,2,0];
-let court=null,trial=null;
+let court=null,trial=null,cave=null;
 const trialUnits=[];
 const TRIAL_WAVES=[[[0,0,2],[-4,3,2]],[[0,-2,3],[-5,2,2],[5,2,2]],[[0,-5,4],[-6,0,3],[6,0,3],[0,2,3]]];
 let trialDelay=0,practiceDodge=false;
 const activeGuards=()=>state.chapter==='trial'?trialUnits:guards;
-const state={chapter:'forest',constellation:[],relics:new Set(),discoveries:new Set(),trialWave:0,trialLeft:0,trialBest:0,practiceMode:false,practiceStep:0,practiceCue:'',hp:100,maxHp:100,nRunes:0,collected:new Set(),near:'',won:false,dead:false,opened:false,message:'',zone:'Die Kohlenwacht',quality:'Flüssig',started:false,guardLeft:guards.length,stamina:1,parryReady:1,counterReady:false,elapsed:0,bossMode:'dormant',bossHp:7,bossMax:7};
+const state={chapter:'forest',constellation:[],relics:new Set(),discoveries:new Set(),trialWave:0,trialLeft:0,trialBest:0,practiceMode:false,practiceStep:0,practiceCue:'',mineLevers:new Set(),mineFound:false,mineLoot:false,hp:100,maxHp:100,nRunes:0,collected:new Set(),near:'',won:false,dead:false,opened:false,message:'',zone:'Die Kohlenwacht',quality:'Flüssig',started:false,guardLeft:guards.length,stamina:1,parryReady:1,counterReady:false,elapsed:0,bossMode:'dormant',bossHp:7,bossMax:7};
 const metrics={draws:0,triangles:0,frameMs:0,dpr:1};
 const vCam=new T.Vector3(),vLook=new T.Vector3();
 const qualitys=['Flüssig','Sparsam','Scharf'];
@@ -176,7 +178,7 @@ function readCheckpoint(){
  try{
   const c=JSON.parse(localStorage.getItem(SAVE));
   if(!c||!Array.isArray(c.runes)||c.runes.length>3||new Set(c.runes).size!==c.runes.length||
-     c.runes.some(i=>!Number.isInteger(i)||i<0||i>2)||(c.runes.length>0&&!c.runes.includes(c.last))||(!c.runes.length&&!(Array.isArray(c.relics)&&c.relics.length))||!Number.isFinite(c.elapsed)||c.elapsed<0)return null;
+     c.runes.some(i=>!Number.isInteger(i)||i<0||i>2)||(c.runes.length>0&&!c.runes.includes(c.last))||(!c.runes.length&&!(Array.isArray(c.relics)&&c.relics.length)&&c.mineLoot!==true)||!Number.isFinite(c.elapsed)||c.elapsed<0)return null;
   return c;
  }catch{return null;}
 }
@@ -185,13 +187,13 @@ function clearCheckpoint(){
  try{localStorage.removeItem(SAVE);}catch{}
 }
 function saveCheckpoint(i,inner=false){
- checkpoint={runes:[...state.collected],last:i,elapsed:state.elapsed,inner,relics:[...state.relics],discoveries:[...state.discoveries]};
+ checkpoint={runes:[...state.collected],last:i,elapsed:state.elapsed,inner,relics:[...state.relics],discoveries:[...state.discoveries],mineLoot:state.mineLoot};
  state.hasCheckpoint=true;
  try{localStorage.setItem(SAVE,JSON.stringify(checkpoint));}catch{canSave=false;}
 }
 const atlas=document.getElementById('ash-map');
 const svg=(kind)=>document.createElementNS('http://www.w3.org/2000/svg',kind);
-const placeMarks=[],sideMarks=[];
+const placeMarks=[],sideMarks=[];let mineMark;
 let atlasReady=false;
 function buildAtlas(){
  // Paths and river come from the same world data as the playable terrain.
@@ -215,6 +217,10 @@ function buildAtlas(){
   const dot=svg('circle');dot.setAttribute('r','2.05');dot.setAttribute('class','atlas-side');
   tag.append(dot,label);document.getElementById('ash-atlas-places').append(tag);sideMarks.push([tag,dot]);
  }
+ mineMark=svg('g');mineMark.setAttribute('transform','translate('+path(cavePoints.entrance.x,cavePoints.entrance.z)+')');
+ const lab=svg('text');lab.setAttribute('y','7');lab.textContent='Erlenstollen';
+ const icon=svg('path');icon.setAttribute('d','M-2.6 1.8v-2l.8-1.6L0-2.6l1.8.8.8 1.6v2Z');icon.setAttribute('class','atlas-side');
+ mineMark.append(icon,lab);document.getElementById('ash-atlas-places').append(mineMark);
  atlasReady=true;
 }
 function drawAtlas(){
@@ -232,6 +238,7 @@ function drawAtlas(){
  }
  for(const [i,[tag,dot]] of sideMarks.entries()){tag.style.display=state.discoveries.has(i)?'':'none';dot.classList.toggle('done',state.relics.has(i));}
  document.getElementById('atlas-hint').textContent+=' · '+state.relics.size+'/3 Relikte';
+ mineMark.style.display=state.mineFound?'':'none';mineMark.firstElementChild.classList.toggle('done',state.mineLoot);
  const you=document.getElementById('ash-atlas-you');
  you.setAttribute('cx',player.x.toFixed(1));you.setAttribute('cy',player.z.toFixed(1));
  placeMarks.forEach((m,i)=>m.classList.toggle('done',i===4||i===3&&state.opened||state.collected.has(i)));
@@ -247,7 +254,11 @@ const navArrow=document.querySelector('#ash-nav i'),navName=document.querySelect
 let lastNav='',lastHeading=Infinity;
 function updateCompass(){
  let target=null,min=Infinity;
- if(state.chapter==='court')target=court.altar;
+ if(state.chapter==='cave'){
+  if(state.mineLoot)target=cavePoints.exit;
+  else if(state.mineLevers.size===2)target=cavePoints.loot;
+  else target=cavePoints.levers.find((_,i)=>!state.mineLevers.has(i));
+ }else if(state.chapter==='court')target=court.altar;
  else if(state.nRunes===3)target={...GATE,name:'Mondpforte'};
  else for(let i=0;i<runeSpots.length;i++){
   if(state.collected.has(i))continue;
@@ -266,6 +277,13 @@ function playFx(type,x=player.x,y=player.y+1,z=player.z){if(state.chapter==='for
 function nearest(){
  let hit=null,best=Infinity;
  if(state.chapter==='trial')return null;
+ if(state.chapter==='cave'){
+  for(const [i,p] of [...cavePoints.levers,cavePoints.exit,cavePoints.loot].entries()){
+   const d=(p.x-player.x)**2+(p.z-player.z)**2;
+   if(d<best&&d<2.55**2){best=d;hit={kind:['mine-lever','mine-lever','mine-exit','mine-loot'][i],p,i};}
+  }
+  return hit;
+ }
  if(state.chapter==='court'){
   for(const [i,p] of [...court.spots,court.altar].entries()){
    const d=(p.x-player.x)**2+(p.z-player.z)**2;
@@ -283,6 +301,8 @@ function nearest(){
   const d=(p.x-player.x)**2+(p.z-player.z)**2;
   if(!state.relics.has(i)&&d<best&&d<2.65**2){best=d;hit={kind:'relic',p,i};}
  }
+ const e=cavePoints.entrance,ed=(e.x-player.x)**2+(e.z+1-player.z)**2;
+ if(ed<best&&ed<2.7**2){best=ed;hit={kind:'mine-entry',p:e};}
  const d=(GATE.x-player.x)**2+(GATE.z+1.6-player.z)**2;
  if(d<best&&d<4.2**2)hit={kind:'gate',p:GATE};
  const rest=(camp.x-player.x)**2+(camp.z-player.z)**2;
@@ -293,6 +313,22 @@ function runeGuarded(i){return guards.some(g=>g.rune===i&&g.hp>0);}
 function next(){
  closest=nearest();const target=closest;
  if(!target||state.won||state.dead||!state.started||input.pause)return false;
+ if(target.kind==='mine-entry'){enterMine();return true;}
+ if(target.kind==='mine-exit'){leaveMine();return true;}
+ if(target.kind==='mine-lever'){
+  if(state.mineLevers.has(target.i)){notice('Dieser Schieber ist bereits eingerastet.',2.4);return false;}
+  state.mineLevers.add(target.i);effects.sound?.('parry');
+  notice(state.mineLevers.size===2?'Beide Schieber sind eingerastet. Das Gitter hebt sich.':target.p.name+' eingerastet. Such den zweiten Schieber.',4.2);
+  return true;
+ }
+ if(target.kind==='mine-loot'){
+  if(state.mineLoot){notice('Das Wurzelherz hast du bereits geborgen.',3);return false;}
+  if(state.mineLevers.size!==2){notice('Zwei Schieber lösen das Gitter.',3);return false;}
+  state.mineLoot=true;player.maxHp=state.maxHp=maxLife();player.hp=state.hp=player.maxHp;
+  saveCheckpoint(checkpoint?.last??null);effects.sound?.('rune');
+  notice('Wurzelherz geborgen · +12 maximale LP. Kehre an die Oberfläche zurück.',5.5);
+  return true;
+ }
  if(target.kind==='altar'){
   if(state.constellation.length===3){win();return true;}
   notice('In den Stein gemeißelt: „Erst die Wurzel, dann die Flamme, zuletzt der Mond.“',7);
@@ -310,7 +346,7 @@ function next(){
  }
  if(target.kind==='relic'){
   state.relics.add(target.i);state.discoveries.add(target.i);
-  player.maxHp=state.maxHp=100+8*state.relics.size;player.hp=Math.min(player.maxHp,player.hp+22);
+  player.maxHp=state.maxHp=maxLife();player.hp=Math.min(player.maxHp,player.hp+22);
   state.hp=player.hp;playFx('rune',target.p.x,land(target.p.x,target.p.z)+1.1,target.p.z);
   saveCheckpoint(checkpoint?.last??null);
   notice(target.p.relic+' · +8 Max-LP. '+target.p.lore,8);return true;
@@ -432,6 +468,23 @@ function resolveStrike(){
   }
  }
 }
+const maxLife=()=>100+8*state.relics.size+(state.mineLoot?12:0);
+function enterMine(){
+ cave??=buildCave(T,cavePoints);
+ state.chapter='cave';state.mineFound=true;state.mineLevers.clear();
+ if(state.mineLoot){state.mineLevers.add(0);state.mineLevers.add(1);}
+ cave.scene.add(actor.object,heroShadow);
+ Object.assign(player,{x:0,z:11.0,y:0,dx:0,dz:0,angle:0,hurt:0,stagger:0,roll:0,rollCD:0,parryTime:0,parryFlash:0,counterTime:0,counterTarget:null});
+ state.zone='Der Erlenstollen';state.near='';closest=null;placeCamera(1);
+ effects.sound?.('gate');notice('Zwei Schieber öffnen das Gitter. Der Ausgang bleibt hinter dir.',5);
+}
+function leaveMine(){
+ const {x,z}=cavePoints.entrance;
+ state.chapter='forest';scene.add(actor.object,heroShadow);
+ Object.assign(player,{x,z:z+2.65,y:land(x,z+2.65),dx:0,dz:0,angle:Math.PI});
+ state.zone=zone(player.x,player.z);state.near='';closest=null;placeCamera(1);
+ notice(state.mineLoot?'Das Wurzelherz bleibt bei dir.':'Du bist wieder bei der Erlenmühle.',4);
+}
 function enterCourt(restored=false){
  if(state.chapter==='court')return;
  court??=buildCourt(T);
@@ -444,6 +497,12 @@ function enterCourt(restored=false){
 }
 const playerGround=(x,z)=>state.chapter==='forest'?land(x,z):0;
 function blocked(x,z){
+ if(state.chapter==='cave'){
+  if(Math.abs(x)>9.7||z<-19||z>15.1)return true;
+  if(x>2.65&&z<-3.40&&z>-13.92)return true;
+  if(state.mineLevers.size<2&&Math.abs(z+14.55)<.55)return true;
+  return cavePoints.levers.some(p=>(p.x-x)**2+(p.z-z)**2<.62**2);
+ }
  if(state.chapter==='trial')return Math.abs(x)>11.5||Math.abs(z)>16.8;
  if(state.chapter==='court'){
   if(Math.abs(x)>11.5||Math.abs(z)>16.8)return true;
@@ -472,7 +531,7 @@ function stepPlayer(dt){
  if(p.counterTime===0)p.counterTarget=null;
  p.rollCD=Math.max(0,p.rollCD-dt);p.stagger=Math.max(0,p.stagger-dt);
  const ix=Number(input.x)||0,iz=Number(input.z)||0,len=Math.hypot(ix,iz),nx=ix/Math.max(1,len),nz=iz/Math.max(1,len);
- if(input.parry&&state.chapter!=='court'&&p.parryCD===0&&!p.stagger&&!p.roll&&p.attackAge>.26){
+ if(input.parry&&(state.chapter==='forest'||state.chapter==='trial')&&p.parryCD===0&&!p.stagger&&!p.roll&&p.attackAge>.26){
   p.parryTime=PARRY_WINDOW;p.parryCD=PARRY_CD;p.attackAge=1;p.attackResolved=true;
  }
  if(input.dodge&&p.rollCD<=0&&!p.stagger){
@@ -482,7 +541,7 @@ function stepPlayer(dt){
   }
   p.roll=.28;p.rollCD=.88;p.parryTime=0;p.rollX=len>.14?ix/len:-Math.sin(p.angle);p.rollZ=len>.14?iz/len:-Math.cos(p.angle);p.attackAge=1;p.attackResolved=true;p.angle=Math.atan2(-p.rollX,-p.rollZ);if(state.chapter!=='court')playFx('dodge',p.x,p.y+.13,p.z);
  }
- if(input.attack&&state.chapter!=='court')swing();
+ if(input.attack&&(state.chapter==='forest'||state.chapter==='trial'))swing();
  const combat=p.parryTime>0?.30:p.attackAge<.33?.43:1;
  const speed=p.roll>0?14.0:7.25*combat*(p.stagger?.42:1);
  const tx=p.roll>0?p.rollX*speed:nx*speed,tz=p.roll>0?p.rollZ*speed:nz*speed,k=1-Math.exp(-dt*(p.roll?31:16));
@@ -665,7 +724,7 @@ function toTitle(){
  document.body.classList.remove('in-game');
 }
 function reset(saved=null){
- state.chapter='forest';state.practiceMode=false;state.practiceCue='';state.constellation.length=0;scene.add(actor.object,heroShadow);
+ state.chapter='forest';state.mineLoot=false;state.mineFound=false;state.mineLevers.clear();state.practiceMode=false;state.practiceCue='';state.constellation.length=0;scene.add(actor.object,heroShadow);
  Object.assign(player,{x:HOME.x,z:HOME.z,y:land(HOME.x,HOME.z),angle:0,dx:0,dz:0,hp:100,hurt:0,attackAge:1,attackResolved:true,roll:0,rollCD:0,stagger:0,parryTime:0,parryCD:0,counterTime:0,counterTarget:null,parryFlash:0});
  for(const g of guards){g.x=g.homeX;g.z=g.homeZ;g.hp=g.maxHp;g.mode='watch';g.hold=0;g.wound=0;g.walk=false;}
  Object.assign(state,{won:false,dead:false,nRunes:0,opened:false,hp:100,elapsed:0,guardLeft:guards.length,near:'',zone:'Die Kohlenwacht'});
@@ -678,7 +737,8 @@ function reset(saved=null){
   for(const i of Array.isArray(saved.relics)?saved.relics:[])if(Number.isInteger(i)&&relics[i])state.relics.add(i);
   for(const i of Array.isArray(saved.discoveries)?saved.discoveries:[])if(Number.isInteger(i)&&relics[i])state.discoveries.add(i);
   for(const i of state.relics)state.discoveries.add(i);
-  player.hp=player.maxHp=state.hp=state.maxHp=100+8*state.relics.size;
+  state.mineLoot=saved.mineLoot===true;state.mineFound=state.mineLoot;
+  player.hp=player.maxHp=state.hp=state.maxHp=maxLife();
   for(const g of guards)if(state.collected.has(g.rune)){g.hp=0;g.mode='fallen';g.hold=-2;}
   state.nRunes=state.collected.size;state.guardLeft=guards.filter(g=>g.hp>0).length;
   state.elapsed=saved.elapsed;
@@ -725,14 +785,15 @@ document.addEventListener('visibilitychange',()=>{last=performance.now();acc=0;}
 function sim(dt){
  state.elapsed+=dt;
  stepPlayer(dt);if(state.chapter==='forest'){stepGuards(dt);tickBoss(dt);
+ if(!state.mineFound&&(cavePoints.entrance.x-player.x)**2+(cavePoints.entrance.z-player.z)**2<8.5**2){state.mineFound=true;notice('Ein alter Stolleneingang bei der Erlenmühle.',3.1);}
  for(const [i,p] of relics.entries())if(!state.discoveries.has(i)&&(p.x-player.x)**2+(p.z-player.z)**2<13**2){state.discoveries.add(i);notice('Entdeckt: '+p.name,3.1);}
  }else if(state.chapter==='trial')tickTrial(dt);state.bossMode=BOSS.mode;state.bossHp=BOSS.hp;
  if(input.interact)next();
  input.attack=input.interact=input.dodge=input.parry=false;
  if(state.chapter==='forest'&&state.opened&&player.z<-53.2&&player.z>-57&&Math.abs(player.x)<2.20)enterCourt();
- state.hp=player.hp;state.zone=state.chapter==='trial'?(state.practiceMode?'Training':'Nachtprobe'):state.chapter==='court'?'Der Sternenhof':zone(player.x,player.z);state.stamina=1-player.rollCD/.88;state.parryReady=1-player.parryCD/PARRY_CD;state.counterReady=player.counterTime>0;
+ state.hp=player.hp;state.zone=state.chapter==='cave'?'Der Erlenstollen':state.chapter==='trial'?(state.practiceMode?'Training':'Nachtprobe'):state.chapter==='court'?'Der Sternenhof':zone(player.x,player.z);state.stamina=1-player.rollCD/.88;state.parryReady=1-player.parryCD/PARRY_CD;state.counterReady=player.counterTime>0;
  closest=nearest();
- state.near=closest?.kind==='relic'?'Relikt bergen':closest?.kind==='sign'?'Zeichen „'+closest.p.name+'“ berühren':closest?.kind==='altar'?(state.constellation.length===3?'Sternenaltar entzünden':'Inschrift des Altars lesen'):closest?.kind==='camp'?'Am Lagerfeuer rasten':closest?.kind==='gate'?(state.opened?'Durch die Pforte treten':state.nRunes===3?BOSS.mode==='fallen'?'Mondpforte öffnen':'Mondhirsch besiegen':'Mondpforte untersuchen'):closest?.kind==='rune'?(runeGuarded(closest.i)?'Rune durch Wächter gebunden':'Rune bergen'):'';
+ state.near=closest?.kind==='mine-entry'?'Erlenstollen betreten':closest?.kind==='mine-exit'?'An die Oberfläche':closest?.kind==='mine-lever'?closest.p.name+' ziehen':closest?.kind==='mine-loot'?'Wurzelherz bergen':closest?.kind==='relic'?'Relikt bergen':closest?.kind==='sign'?'Zeichen „'+closest.p.name+'“ berühren':closest?.kind==='altar'?(state.constellation.length===3?'Sternenaltar entzünden':'Inschrift des Altars lesen'):closest?.kind==='camp'?'Am Lagerfeuer rasten':closest?.kind==='gate'?(state.opened?'Durch die Pforte treten':state.nRunes===3?BOSS.mode==='fallen'?'Mondpforte öffnen':'Mondhirsch besiegen':'Mondpforte untersuchen'):closest?.kind==='rune'?(runeGuarded(closest.i)?'Rune durch Wächter gebunden':'Rune bergen'):'';
  if(messageT>0){messageT-=dt;if(messageT<=0)state.message='';}
 }
 function display(t,dt){
@@ -747,6 +808,9 @@ function display(t,dt){
   parryRing.material.color.setHex(player.parryFlash>0?0xffdb94:0xabe7ff);
  }
  heroShadow.position.set(player.x,playerGround(player.x,player.z)+.105,player.z);
+ if(state.chapter==='cave'){
+  cave.update(t,dt,state.mineLevers,state.mineLoot);placeCamera(1-Math.exp(-dt*13));return;
+ }
  if(state.chapter==='court'){
   court.update(t,state.constellation,state.constellation.length===3);
   placeCamera(1-Math.exp(-dt*13));return;
@@ -763,6 +827,7 @@ function display(t,dt){
   if(g.warning.visible){g.warning.position.set(g.x,(challenge?0:land(g.x,g.z))+.12,g.z);g.warning.scale.setScalar(3.9+.45*Math.sin(t*22));if(state.practiceMode){g.warning.material.opacity=g.hold<=.29?1:.48;g.warning.material.color.setHex(g.hold<=.29?0xffd690:0xeba76b);}else{g.warning.material.opacity=.81;g.warning.material.color.setHex(0xeba76b);}}
  }
  if(challenge){trial.update(t,[],state.won);placeCamera(1-Math.exp(-dt*13));return;}
+ mineMouth.visible=(player.x-cavePoints.entrance.x)**2+(player.z-cavePoints.entrance.z)**2<49**2;
  sidePlaces.update(t,player.x,player.z,state.relics);
  drawBoss(t,dt);
  fire.rotation.y=t*1.35;fire.scale.y=1.13+.19*Math.sin(t*13.8)+.11*Math.sin(t*23.9);
@@ -810,9 +875,9 @@ function animate(now){
   updateHud=1;state.hp=player.hp;state.ds=Math.round(1000/Math.max(1,metrics.frameMs));
   ui.update(state);if(state.chapter!=='trial')updateCompass();
  }
- renderer.render(state.chapter==='trial'?trial.scene:state.chapter==='court'?court.scene:scene,camera);
+ renderer.render(state.chapter==='cave'?cave.scene:state.chapter==='trial'?trial.scene:state.chapter==='court'?court.scene:scene,camera);
  metrics.draws=renderer.info.render.calls;metrics.triangles=renderer.info.render.triangles;
 }
 setProfile(0);display(0,.1);ui.update(state);
-window.__aschenhain={state,player,metrics,useNearest:next,reset,land,guards,runeSpots,relics,boss:BOSS,trialUnits,rigProbe:actor.rigProbe,get court(){return court;}};
+window.__aschenhain={state,player,metrics,useNearest:next,reset,land,guards,runeSpots,relics,boss:BOSS,trialUnits,cavePoints,rigProbe:actor.rigProbe,get court(){return court;}};
 requestAnimationFrame(animate);

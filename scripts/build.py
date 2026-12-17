@@ -25,7 +25,7 @@ for field in m[1].split(', '):
     names=field.split(' as ')
     defs.append((names[1]+':'+names[0]) if len(names)==2 else names[0])
 sections=['const T=(()=>{'+three[:m.start()]+'\nreturn {'+','.join(defs)+'};})();']
-for module in ['terrain','ruins','actors','effects','ui','court','relics']:
+for module in ['terrain','ruins','actors','effects','ui','court','relics','cave']:
     code=(src/(module+'.js')).read_text()
     assert not re.search(r'^import ',code,re.M)
     names=re.findall(r'^export function (\w+)\(',code,re.M)

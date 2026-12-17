@@ -24,6 +24,10 @@ Im **Training** lernst du Hieb, Ausweichen, Parade und Konter an einem
 Übungswächter. Ein Fehler kostet keine Lebenspunkte und der Story-Spielstand
 sowie die Nachtproben-Bestzeit bleiben unverändert.
 
+Bei der Erlenmühle liegt der **Erlenstollen**. Öffne das Gitter über
+zwei getrennte Schieber und hole das Wurzelherz. Es gibt +12 maximale LP,
+ist einmalig und wird im selben lokalen Spielstand gespeichert.
+
 ## Spielen
 
 **Aschenhain.html** herunterladen und in einem Browser mit WebGL 2 öffnen.
