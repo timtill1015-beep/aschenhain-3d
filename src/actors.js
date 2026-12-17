@@ -311,7 +311,12 @@ export function makeHero(T){
       b.rotation.x=-.28-.24*speed-(s===1?.36*cut+.84*wind:0)-.91*jump;
       b.rotation.z=s===1?.36*wind-.25*cut:0;
     }
-    if(weaponGrip)weaponGrip.rotation.set(.275-.15*cut,.14*twist,.105+.46*twist);
+    const guard=clamp(state.parry*5)+clamp(state.riposte)*.3;
+    if(guard>0){
+      const blade=arms.find(a=>a.s===1);blade.a.rotation.x-=.92*guard;
+      blade.a.rotation.y-=.40*guard;blade.a.rotation.z-=.88*guard;blade.b.rotation.x-=.87*guard;
+    }
+    if(weaponGrip)weaponGrip.rotation.set(.275-.15*cut-.54*guard,.14*twist,.105+.46*twist+.79*guard);
     core.rotation.x=.15*speed+.30*cut-.22*wind-.17*hurt;
     core.rotation.y=.095*Math.sin(phase)*speed+.80*twist;
     core.rotation.z=.048*Math.sin(phase)*speed-.11*hurt;

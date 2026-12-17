@@ -3,13 +3,13 @@ export function setupUI(){
   const root=$('ash-ui'),stick=$('ash-stick'),knob=$('ash-knob'),hp=$('ash-health');
   const runeIcons=Array.from(root.querySelectorAll('.ash-rune-icons svg'));
   const screens={title:$('ash-title'),play:$('ash-play'),pause:$('ash-pause'),help:$('ash-help'),map:$('ash-map'),end:$('ash-end')};
-  const input={x:0,z:0,attack:false,dodge:false,interact:false,pause:false};
+  const input={x:0,z:0,attack:false,dodge:false,interact:false,parry:false,pause:false};
   const pressed=new Set();
   const moves=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
-  const actions={Space:'attack',ShiftLeft:'dodge',ShiftRight:'dodge',KeyE:'interact'};
+  const actions={Space:'attack',ShiftLeft:'dodge',ShiftRight:'dodge',KeyE:'interact',KeyQ:'parry'};
   let screen='title',back='title',pid=null,cx=0,cy=0,radius=1,sx=0,sz=0,previousHp=-1,previousMax=-1,previousRunes=-1;
-  let runes=0,previousStamina=-1,bossHealth=-1,isTrial=false;
-  const stamina=$('ash-stamina'),hint=$('ash-prompt');
+  let runes=0,previousStamina=-1,previousParry=-1,bossHealth=-1,isTrial=false;
+  const stamina=$('ash-stamina'),pm=$('ash-parry-meter'),hint=$('ash-prompt');
   const setText=(node,s)=>{if(node.textContent!==s)node.textContent=s;};
   const hide=(node,value)=>{if(node.hidden!==value)node.hidden=value;};
   const coarse=window.matchMedia?.('(pointer:coarse)');
@@ -29,7 +29,7 @@ export function setupUI(){
   }
   function clear(){
     releaseStick();pressed.clear();input.x=input.z=0;
-    input.attack=input.dodge=input.interact=false;
+    input.attack=input.dodge=input.interact=input.parry=false;
   }
   function show(next){
     if(screen===next)return;
@@ -120,7 +120,7 @@ export function setupUI(){
   });
   stick.addEventListener('pointermove',drag);
   for(const name of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(name,releaseStick);
-  for(const key of ['attack','dodge','interact']){
+  for(const key of ['attack','dodge','interact','parry']){
     const button=$('ash-'+key);
     button.addEventListener('pointerdown',e=>{
       if(screen!=='play'||e.button!==0)return;
@@ -149,6 +149,17 @@ export function setupUI(){
       stamina.setAttribute('aria-valuenow',String(ready));
       root.classList.toggle('ash-recovering',ready<100);
     }
+    const parry=Math.round(100*(state.parryReady??1));
+    if(previousParry!==parry){
+      previousParry=parry;pm.firstElementChild.style.transform='scaleX('+parry/100+')';
+      pm.setAttribute('aria-valuenow',String(parry));
+      root.classList.toggle('ash-parry-cool',parry<100);
+    }
+    const counter=!!state.counterReady;
+    root.classList.toggle('ash-counter-ready',counter);
+    const atk=$('ash-attack');
+    if(atk.lastChild.nodeValue!==(counter?'Konter':'Angriff'))atk.lastChild.nodeValue=counter?'Konter':'Angriff';
+    hide($('ash-parry'),state.chapter==='court');hide(pm,state.chapter==='court');
     runes=Math.max(0,Math.min(3,Math.floor(state.nRunes||0)));
     if(runes!==previousRunes){
       previousRunes=runes;
@@ -157,7 +168,7 @@ export function setupUI(){
     }
     isTrial=state.chapter==='trial';
     hide($('ash-trial'),!isTrial);hide($('map-game'),isTrial);hide($('trial-exit'),!isTrial);
-    hide($('ash-runes'),isTrial);
+    hide($('ash-runes'),isTrial);hide($('ash-interact'),isTrial);
     const clock=s=>{const t=Math.max(0,Number(s)||0);return Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0');};
     if(isTrial){
      setText($('ash-trial-time'),clock(state.elapsed));

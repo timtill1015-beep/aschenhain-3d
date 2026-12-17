@@ -17,6 +17,9 @@
       <symbol id="ash-dash" viewBox="0 0 32 32">
         <path d="M13 3 6 16l8 13m7-24-6 11 7 11M3 16h26l-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"/>
       </symbol>
+      <symbol id="ash-shield" viewBox="0 0 32 32">
+        <path d="M16 3 28 8v7c0 7-5 12-12 15C9 27 4 22 4 15V8ZM16 8v15m-5-7h10" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
       <symbol id="ash-hand" viewBox="0 0 32 32">
         <path d="M9 19V9c0-3 4-3 4 0v7V5c0-3 4-3 4 0v11-9c0-3 4-3 4 0v10-6c0-3 4-3 4 0v9q0 4-3 7l-.5 2h-10L10 26 4 19c-2-3 1-5 3-3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       </symbol>
@@ -45,6 +48,7 @@
           <span id="ash-hp-number" aria-hidden="true"></span>
         </div>
         <div id="ash-health" role="meter" aria-label="Lebenspunkte" aria-valuenow="100" aria-valuemax="100" aria-valuemin="0"><div></div></div>
+        <div id="ash-parry-meter" role="meter" aria-label="Paradebereitschaft" aria-valuenow="100" aria-valuemax="100" aria-valuemin="0"><div></div></div>
         <div id="ash-stamina" role="meter" aria-label="Ausweichbereitschaft" aria-valuenow="100" aria-valuemax="100" aria-valuemin="0"><div></div></div>
       </div>
       <div id="ash-runes" aria-live="polite">
@@ -72,6 +76,7 @@
       <div id="ash-buttons">
         <button id="ash-attack" type="button" aria-label="Angreifen"><svg aria-hidden="true"><use href="#ash-blade"/></svg>Angriff</button>
         <button id="ash-dodge" type="button" aria-label="Ausweichen"><svg aria-hidden="true"><use href="#ash-dash"/></svg>Ausweichen</button>
+        <button id="ash-parry" type="button" aria-label="Nahkampfangriff parieren"><svg aria-hidden="true"><use href="#ash-shield"/></svg>Parade</button>
         <button id="ash-interact" type="button" aria-label="Interagieren"><svg aria-hidden="true"><use href="#ash-hand"/></svg>Aktion</button>
       </div>
     </div>
@@ -124,12 +129,13 @@
       <dl>
         <div><dt>Bewegen</dt><dd><span class="ash-key">WASD / Pfeile</span><span class="ash-tap">Stick links</span></dd></div>
         <div><dt>Angreifen</dt><dd><span class="ash-key">Leertaste</span><span class="ash-tap">Angriff</span></dd></div>
+        <div><dt>Parieren</dt><dd><span class="ash-key">Q</span><span class="ash-tap">Parade</span></dd></div>
         <div><dt>Ausweichen</dt><dd><span class="ash-key">Umschalt</span><span class="ash-tap">Ausweichen</span></dd></div>
         <div><dt>Interagieren</dt><dd><span class="ash-key">E</span><span class="ash-tap">Aktion</span></dd></div>
         <div><dt>Weltkarte</dt><dd><span class="ash-key">M</span><span class="ash-tap">Karte oben</span></dd></div>
         <div><dt>Pause</dt><dd><span class="ash-key">Esc</span><span class="ash-tap">Oben rechts</span></dd></div>
       </dl>
-      <p class="ash-tip">Der helle Balken füllt sich, bis du wieder ausweichen kannst.</p>
+      <p class="ash-tip">Pariere kurz vor einem Nahkampftreffer und kontere. Den Flächenangriffen des Mondhirschs musst du ausweichen.</p>
       <button id="help-back" type="button" class="ash-gold">Zurück</button>
     </div>
   </section>

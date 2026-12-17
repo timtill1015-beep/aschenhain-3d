@@ -30,6 +30,7 @@ Dateivorschau keine Skripte ausführt, die Datei direkt im Browser öffnen.
 - **WASD / Pfeile:** bewegen
 - **Leertaste:** angreifen
 - **Umschalt:** ausweichen
+- **Q / Parade:** Nahkampfangriffe von vorn im richtigen Moment abwehren. Der nächste Treffer gegen diesen Wächter zählt kurzzeitig doppelt. Flächenangriffe bleiben nicht parierbar.
 - **E:** interagieren
 - **M / Kartensymbol:** Weltkarte mit eigener Position und Runenstatus; pausiert das Spiel
 - **Esc:** Pause; dort lässt sich die Grafikqualität wechseln

@@ -225,3 +225,12 @@
 #ash-ui .ash-card :is(#trial-end,#trial-home){margin-top:7px}
 @media (max-width:520px){#ash-ui #ash-trial{top:calc(var(--top) + 62px)}}
 body:has(#ash-trial:not([hidden])) #ash-nav{display:none}
+#ash-ui #ash-parry-meter{height:3px;margin:3px 1px 0;background:#111b20;box-shadow:0 1px 4px #0006}
+#ash-ui #ash-parry-meter>div{height:100%;transform-origin:left center;background:#82b5ec}
+#ash-ui #ash-parry{left:2px;top:3px}
+#ash-ui.ash-parry-cool #ash-parry{opacity:.61}
+#ash-ui.ash-counter-ready #ash-attack{box-shadow:0 0 14px #f4c77c91;background:#795522}
+@media(orientation:portrait){
+ #ash-ui.ash-touch #ash-trial:not([hidden]) ~ #ash-alerts{top:calc(var(--top) + 127px)}
+ #ash-ui.ash-touch #ash-boss:not([hidden]) ~ #ash-alerts{top:calc(var(--top) + 153px)}
+}

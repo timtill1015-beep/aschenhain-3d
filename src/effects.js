@@ -139,12 +139,12 @@ export function makeEffects(T,scene,land) {
     params.setXYZW(i,w,g,stretch,kind);
     tint.setXYZ(i,c.r,c.g,c.b);
   }
-  const sizes={attack:10,rune:25,dodge:9,hit:16,win:56,gate:34};
+  const sizes={attack:10,rune:25,dodge:9,parry:20,hit:16,win:56,gate:34};
   function burst(x,y,z,type) {
     const n=sizes[type];
     if(!n||!Number.isFinite(x+y+z))return;
     const runic=type==='rune'||type==='gate'||type==='win';
-    const dodge=type==='dodge', hit=type==='hit', win=type==='win', gate=type==='gate', rune=type==='rune';
+    const dodge=type==='dodge', hit=type==='hit'||type==='parry', win=type==='win', gate=type==='gate', rune=type==='rune';
     // East = Glut, northwest = Echo, southwest = Dornen.
     const glow=rune?(x>0?amber:z<0?moon:ice):win?sun:ice;
     if(runic) {
@@ -285,7 +285,7 @@ export function makeEffects(T,scene,land) {
     bp.frequency.exponentialRampToValueAtTime(end,at+life*.75);
     voice(src,bp,at,peak,life,rise);
   }
-  const hold={attack:.068,hit:.05,dodge:.13,rune:.14,gate:.48,win:1.5};
+  const hold={attack:.068,hit:.05,dodge:.13,parry:.092,rune:.14,gate:.48,win:1.5};
   function sound(type){
     if(!ac||ac.state!=='running'||!master||!noise||muted||globalThis.document?.hidden||!hold[type])return;
     try {
@@ -297,6 +297,10 @@ export function makeEffects(T,scene,land) {
         note(t+.035,1174,860,.049,.18,'triangle');
       }else if(type==='dodge'){
         rush(t,1280,190,.37,.34,.06);
+      }else if(type==='parry'){
+        note(t,950,603,.15,.25,'triangle',.002);
+        note(t+.014,1715,1020,.08,.20,'sine',.003);
+        rush(t,4300,1600,.16,.12,.005);
       }else if(type==='hit'){
         rush(t,1830,220,.38,.16,.005);
         note(t,154,44,.29,.205,'triangle',.003);
