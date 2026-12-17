@@ -16,6 +16,10 @@ Entdeckte Orte erscheinen auf der Karte. Jedes geborgene Relikt erzählt
 ein Stück der Geschichte, erhöht das Lebensmaximum um acht Punkte und wird
 auch ohne gefundene Rune gespeichert.
 
+Die **Nachtprobe** im Hauptmenü ist ein separater Arena-Modus: drei
+Gegnerwellen auf Zeit, 30 LP Erholung zwischen den Wellen und eine Bestzeit
+im eigenen Browser. Der Story-Spielstand wird dabei nicht verändert.
+
 ## Spielen
 
 **Aschenhain.html** herunterladen und in einem Browser mit WebGL 2 öffnen.

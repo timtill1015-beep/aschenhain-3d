@@ -8,7 +8,7 @@ export function setupUI(){
   const moves=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
   const actions={Space:'attack',ShiftLeft:'dodge',ShiftRight:'dodge',KeyE:'interact'};
   let screen='title',back='title',pid=null,cx=0,cy=0,radius=1,sx=0,sz=0,previousHp=-1,previousMax=-1,previousRunes=-1;
-  let runes=0,previousStamina=-1,bossHealth=-1;
+  let runes=0,previousStamina=-1,bossHealth=-1,isTrial=false;
   const stamina=$('ash-stamina'),hint=$('ash-prompt');
   const setText=(node,s)=>{if(node.textContent!==s)node.textContent=s;};
   const hide=(node,value)=>{if(node.hidden!==value)node.hidden=value;};
@@ -48,9 +48,13 @@ export function setupUI(){
     else if(screen==='pause'||screen==='map')show('play');
     else if(screen==='help')show(back);
   }
-  function toggleMap(){if(screen==='play')show('map');else if(screen==='map')show('play');}
+  function toggleMap(){if(isTrial)return;if(screen==='play')show('map');else if(screen==='map')show('play');}
   $('map-game').addEventListener('click',toggleMap);
   $('map-back').addEventListener('click',toggleMap);
+  $('trial-game').addEventListener('click',()=>show('play'));
+  $('trial-end').addEventListener('click',()=>show('play'));
+  $('trial-home').addEventListener('click',()=>show('title'));
+  $('trial-exit').addEventListener('click',()=>show('title'));
   $('continue-game').addEventListener('click',()=>show('play'));
   $('start-game').addEventListener('click',()=>show('play'));
   $('restart-game').addEventListener('click',()=>show('play'));
@@ -151,12 +155,26 @@ export function setupUI(){
       runeIcons.forEach((icon,i)=>icon.classList.toggle('lit',i<runes));
       setText($('ash-rune-text'),runes+' / 3 Runen');
     }
+    isTrial=state.chapter==='trial';
+    hide($('ash-trial'),!isTrial);hide($('map-game'),isTrial);hide($('trial-exit'),!isTrial);
+    hide($('ash-runes'),isTrial);
+    const clock=s=>{const t=Math.max(0,Number(s)||0);return Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0');};
+    if(isTrial){
+     setText($('ash-trial-time'),clock(state.elapsed));
+     setText($('ash-trial-wave'),'Welle '+state.trialWave+'/3 · '+state.trialLeft+' verbleibend');
+    }
     if(screen==='title'||screen==='end')return;
     if(state.won||state.dead){
       const win=!!state.won;
-      setText($('ash-end-name'),win?'Sieg':'Gefallen');
+      setText($('ash-end-name'),win?(isTrial?'Nachtprobe bestanden':'Sieg'):'Gefallen');
       const secs=Math.max(0,Math.round(state.finalTime||0));
       const time=secs?' Zeit: '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')+' min.':'';
+      hide($('trial-end'),!win||isTrial);hide($('trial-home'),!isTrial);
+      if(isTrial){
+        const best=state.trialBest?' Bestzeit im Browser: '+clock(state.trialBest)+'.':'';
+        setText($('ash-end-text'),win?'Drei Wellen geschafft. Zeit: '+clock(state.finalTime)+'.'+best:'Du bist in Welle '+state.trialWave+' gefallen.'+best);
+        setText($('restart-game'),'Nachtprobe wiederholen');show('end');return;
+      }
       setText($('ash-end-text'),win?'Der Sternenaltar leuchtet wieder. Der Hain ist gerettet.'+time:runes+' von 3 Runen gefunden.');
       setText($('restart-game'),win?'Noch einmal spielen':state.hasCheckpoint?'Ab Speicherpunkt':'Erneut versuchen');
       show('end');return;

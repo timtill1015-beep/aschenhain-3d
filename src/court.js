@@ -1,17 +1,17 @@
-export function buildCourt(T){
- const scene=new T.Scene();scene.background=new T.Color(0x12182f);scene.fog=new T.FogExp2(0x1d2541,.018);
+export function buildCourt(T,{trial=false}={}){
+ const scene=new T.Scene();scene.background=new T.Color(trial?0x1c1225:0x12182f);scene.fog=new T.FogExp2(trial?0x281831:0x1d2541,.018);
  const group=new T.Group();scene.add(group,new T.HemisphereLight(0xc9d9ff,0x423e57,2.4));
  const moon=new T.DirectionalLight(0x8db8ff,3.15);moon.position.set(-14,28,-16);scene.add(moon);
  const rim=new T.DirectionalLight(0xf4c184,1.35);rim.position.set(6,7,10);scene.add(rim);
  const stone=new T.MeshStandardMaterial({color:0xffffff,roughness:.82});
  const brass=new T.MeshStandardMaterial({color:0xffffff,metalness:.18,roughness:.56});
- const gold=0xb69b66,blue=0x5d7297;
+ const gold=trial?0xc1805e:0xb69b66,blue=trial?0x87657f:0x5d7297;
  const marble=[],beads=[],bronze=[];
  const box=(list,x,y,z,w,h,d,c,ry=0)=>list.push([x,y,z,w,h,d,c,ry]);
  const seed=(i)=>{const a=Math.sin(i*12.9898+5.4)*43758.5453;return a-Math.floor(a);};
  box(marble,0,-.7,0,31,1.34,37,0x49577b);
  for(let z=0;z<18;z++)for(let x=0;x<15;x++){
-  const stripe=Math.abs(x-7)<2,c=new T.Color(stripe?0xa2aeca:0x68799a).multiplyScalar(.69+seed(z*17+x)*.28);
+  const stripe=Math.abs(x-7)<2,c=new T.Color(stripe?(trial?0xb0a09b:0xa2aeca):(trial?0x6d5f86:0x68799a)).multiplyScalar(.69+seed(z*17+x)*.28);
   box(marble,(x-7)*2,-.055,(z-8.5)*2,1.955,.11,1.955,c);
  }
  for(const s of [-1,1]){
@@ -61,7 +61,7 @@ export function buildCourt(T){
  for(let i=0;i<3;i++)box(marble,0,.13+i*.15,altar.z,5.6-i*.91,.3,4.25-i*.66,0x9ba9c9);
  box(marble,0,1.02,altar.z,2.66,1.35,.95,0x7183ae);
  box(bronze,0,1.77,altar.z,2.9,.26,1.25,gold);
- const defs=[{x:7,z:-3,name:'Mond',mark:'☾',color:0x88cff7},{x:0,z:3,name:'Wurzel',mark:'⟁',color:0x8bf0ad},{x:-7,z:-3,name:'Flamme',mark:'♢',color:0xff9d64}];
+ const defs=trial?[]:[{x:7,z:-3,name:'Mond',mark:'☾',color:0x88cff7},{x:0,z:3,name:'Wurzel',mark:'⟁',color:0x8bf0ad},{x:-7,z:-3,name:'Flamme',mark:'♢',color:0xff9d64}];
  const glyphs=[];
  function emblem(name){
   const q=new T.Shape();
@@ -106,6 +106,7 @@ export function buildCourt(T){
  halo.position.set(0,3.3,altar.z);group.add(halo);
  const orb=new T.Mesh(new T.IcosahedronGeometry(.78,1),new T.MeshStandardMaterial({color:0xa9d6ff,emissive:0x82bdff,emissiveIntensity:.35,roughness:.42}));
  orb.position.copy(halo.position);group.add(orb);
+ if(trial){halo.material.color.setHex(0xf4ad71);orb.material.color.setHex(0xf4bd84);orb.material.emissive.setHex(0xf09969);}
  return {scene,spots:defs,altar, update(t,steps,solved){
   halo.rotation.set(.15*Math.sin(t*.78),t*.28,0);
   orb.rotation.set(t*.23,t*.41,.38);orb.material.emissiveIntensity=solved?1.95:.28;

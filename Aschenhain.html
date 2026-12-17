@@ -247,6 +247,13 @@ THE SOFTWARE.
 #ash-ui #court-atlas .court-mark.done{fill:#bdddff}
 #ash-ui #ash-atlas .atlas-side{fill:#151d24;stroke:#e6c6a0;stroke-width:.7}
 #ash-ui #ash-atlas .atlas-side.done{fill:#dfb072}
+#ash-ui #ash-trial{position:absolute;top:calc(var(--top) + 52px);left:var(--left);width:min(230px,calc(100% - 32px));padding:7px 10px;background:#1a1424ec;border:1px solid #c4927c69;border-radius:4px}
+#ash-ui #ash-trial>div{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+#ash-ui #ash-trial p{color:#e8cdb5;font-size:11px;margin-top:3px}
+#ash-ui [data-screen=play] #ash-trial-time{font-variant-numeric:tabular-nums}
+#ash-ui .ash-card :is(#trial-end,#trial-home){margin-top:7px}
+@media (max-width:520px){#ash-ui #ash-trial{top:calc(var(--top) + 62px)}}
+body:has(#ash-trial:not([hidden])) #ash-nav{display:none}
 </style></head><body><canvas id="game" aria-label="3D-Fantasywelt Aschenhain"></canvas><noscript>Aschenhain benötigt JavaScript.</noscript><div id="ash-ui" lang="de" data-screen="title">
   <svg class="ash-symbols" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false">
     <defs>
@@ -281,6 +288,7 @@ THE SOFTWARE.
     <div class="ash-actions">
       <button id="start-game" class="ash-gold" type="button">Spiel starten <span aria-hidden="true">→</span></button>
       <button id="continue-game" class="ash-quiet" type="button" hidden>Fortsetzen</button>
+      <button id="trial-game" class="ash-quiet" type="button">Nachtprobe</button>
       <button id="info-game" class="ash-quiet" type="button"><span class="ash-help-icon" aria-hidden="true">?</span>Steuerung</button>
     </div>
   </section>
@@ -306,6 +314,7 @@ THE SOFTWARE.
         <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="3" d="M8 5v14m8-14v14"/></svg>
       </button>
     </section>
+    <div id="ash-trial" hidden><div><strong>Nachtprobe</strong><span id="ash-trial-time">0:00</span></div><p id="ash-trial-wave"></p></div>
     <div id="ash-boss" hidden><div><strong>Der Mondhirsch</strong><span id="ash-boss-phase"></span></div><div id="ash-boss-hp" role="meter" aria-label="Lebenspunkte des Mondhirschs" aria-valuemin="0" aria-valuemax="7" aria-valuenow="7"><i></i></div></div>
     <div id="ash-alerts" role="status" aria-live="polite" aria-atomic="true">
       <p id="ash-message" hidden></p>
@@ -330,6 +339,7 @@ THE SOFTWARE.
       <h2 id="ash-pause-name">Pause</h2>
       <div class="ash-actions">
         <button id="resume-game" class="ash-gold" type="button">Weiterspielen</button>
+        <button id="trial-exit" class="ash-quiet" type="button" hidden>Zurück zum Hauptmenü</button>
         <button id="quality-game" class="ash-quiet" type="button">Grafik: Flüssig</button><button id="pause-info" class="ash-quiet" type="button">Steuerung</button>
       </div>
     </div>
@@ -386,6 +396,8 @@ THE SOFTWARE.
       <h2 id="ash-end-name">Besiegt</h2>
       <p id="ash-end-text"></p>
       <button id="restart-game" class="ash-gold" type="button">Erneut versuchen</button>
+      <button id="trial-end" class="ash-quiet" type="button" hidden>Nachtprobe spielen</button>
+      <button id="trial-home" class="ash-quiet" type="button" hidden>Hauptmenü</button>
     </div>
   </section>
 </div>
@@ -56076,29 +56088,36 @@ function cloak(T,parent){
   fit(0,0,0);g.computeVertexNormals();return fit;
 }
 
-function attackTrace(T,root){
-  const segment=22,arr=new Float32Array((segment+1)*6),colors=[],ix=[];
-  for(let i=0;i<=segment;i++){
+function attackTrace(T,root,getWeapon){
+  // The ribbon follows the modeled blade, not a separately animated arc.
+  const segment=12,count=segment+1,arr=new Float32Array(count*6),colors=[],ix=[];
+  const samples=new Float32Array(arr.length),a=new T.Vector3(),b=new T.Vector3();
+  for(let i=0;i<count;i++){
     const f=i/segment;
-    colors.push(.02+f*.42,.05+f*.7,.02+f*.34,.02+f*.27,.04+f*.22,.01+f*.19);
-    if(i===segment)break;
-    const a=2*i;ix.push(a,a+1,a+2,a+1,a+3,a+2);
+    colors.push(f*.74,f*.41,f*.18,f*.30,f*.15,f*.05);
+    if(i<segment){const j=2*i;ix.push(j,j+1,j+2,j+1,j+3,j+2);}
   }
-  const g=new T.BufferGeometry(),a=new T.BufferAttribute(arr,3).setUsage(T.DynamicDrawUsage);
-  g.setAttribute('position',a);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(ix);
+  const geo=new T.BufferGeometry(),positions=new T.BufferAttribute(arr,3).setUsage(T.DynamicDrawUsage);
+  geo.setAttribute('position',positions);geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(ix);
   const m=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});
-  const o=new T.Mesh(g,m);root.add(o);o.name='bronze edge flash';o.frustumCulled=false;o.visible=false;
+  const ribbon=new T.Mesh(geo,m);root.add(ribbon);ribbon.name='Spur der Schwertklinge';ribbon.frustumCulled=false;ribbon.visible=false;
+  let length=0;
   return f=>{
-    o.visible=f>.30&&f<.73;
-    if(!o.visible)return;
-    m.opacity=Math.sin(clamp((f-.30)/.43)*Math.PI)*.68;
-    const arc=mix(-.83,1.25,clamp((f-.25)/.54));
-    for(let i=0;i<=segment;i++){
-      const t=i/segment,theta=arc-(1-t)*.65,r=1.04-.046*Math.cos(t*3.1),v=Math.sin(t*Math.PI)*.11+.007;
-      arr[6*i]=r*Math.sin(theta);arr[6*i+1]=1.12-.25*theta;arr[6*i+2]=-r*Math.cos(theta);
-      arr[6*i+3]=(r-v)*Math.sin(theta);arr[6*i+4]=1.11-.25*theta-v*.36;arr[6*i+5]=-(r-v)*Math.cos(theta);
+    const active=f>=.25&&f<=.66;
+    if(!active){length=0;ribbon.visible=false;return;}
+    const weapon=getWeapon();if(!weapon)return;
+    a.set(0,-.725,0);b.set(0,-.18,0);weapon.localToWorld(a);weapon.localToWorld(b);
+    samples.copyWithin(0,6);samples.set([a.x,a.y,a.z,b.x,b.y,b.z],segment*6);
+    length=Math.min(count,length+1);ribbon.visible=length>=2;
+    if(!ribbon.visible)return;
+    const start=count-length,inv=root.matrixWorld.clone().invert();
+    for(let i=0;i<count;i++){
+      const src=Math.max(i,start)*6,j=i*6;
+      a.set(samples[src],samples[src+1],samples[src+2]).applyMatrix4(inv);
+      b.set(samples[src+3],samples[src+4],samples[src+5]).applyMatrix4(inv);
+      arr.set([a.x,a.y,a.z,b.x,b.y,b.z],j);
     }
-    a.needsUpdate=true;
+    m.opacity=.8*(1-.45*clamp((f-.52)/.14));positions.needsUpdate=true;
   };
 }
 
@@ -56107,58 +56126,61 @@ function makeHero(T){
   object.name='Travelling swordsman';
   model(T,core,'teal mantle and plated jerkin',torso).castShadow=true;
   model(T,head,'pointed raven hood',hood);
-  const arms=[],legs=[];
+  const arms=[],legs=[];let weaponGrip;
   for(const s of [-1,1]){
     const a=joint(T,core,s*.219,1.439),b=joint(T,a,0,-.279);
     model(T,a,'adventurer shoulder '+s,upperArm(s));model(T,b,'adventurer bracer '+s,foreArm(s));
     if(s===1){
-      const p=joint(T,b,.005,-.239,-.035);p.rotation.set(.275,0,.105);model(T,p,'Witchlight sword',sword,'blade');
+      const p=weaponGrip=joint(T,b,.005,-.239,-.035);p.rotation.set(.275,0,.105);model(T,p,'Witchlight sword',sword,'blade');
     }
     arms.push({a,b,s});
     const c=joint(T,motion,s*.095,.874),d=joint(T,c,0,-.410);
     model(T,c,'leather greave lining',hip);model(T,d,'weathered travelling boot',boot);
     legs.push({a:c,b:d,s});
   }
-  const drape=cloak(T,core),flash=attackTrace(T,object);
-  let speed=0,phase=0,anim=0,lastSwing=0,isCountdown=true,fall=0;
+  const drape=cloak(T,core),flash=attackTrace(T,object,()=>weaponGrip);
+  const smooth=(x)=>{const a=clamp(x);return a*a*(3-2*a);};
+  let speed=0,phase=0,anim=0,fall=0;
   return {object,update(state={},dt=0,t=0){
     const step=clamp(Number(dt)||0,0,.08);
     anim+=step;t=Number(t)||anim;
-    speed=mix(speed,state.moving?1:0,1-Math.exp(-11*step));
-    phase+=step*(3.25+speed*6.05);
-    const swing=clamp(Number(state.swing)||0),hurt=clamp(Number(state.hurt)||0),dead=Boolean(state.dead);
-    if(swing>0&&lastSwing===0)isCountdown=swing>=.6;
-    if(lastSwing&&swing&&Math.abs(lastSwing-swing)>.005&&Math.abs(lastSwing-swing)<.5)isCountdown=swing<lastSwing;
-    const prog=swing===0?0:isCountdown?1-swing:swing;
-    lastSwing=swing;
-    const dodging=Number(state.dodge)>0&&!dead,
-      roll=dodging?clamp(1-state.dodge/.28):0,tuck=Math.sin(roll*Math.PI),
-      strike=swing>0&&!dodging?Math.sin(prog*Math.PI)**.78:0,wind=swing>0&&!dodging?Math.sin(prog*Math.PI*2):0;
+    const roll=state.dodge>0?clamp(1-state.dodge/.28):0;
+    const jump=state.dodge>0?Math.sin(roll*Math.PI):0;
+    const gait=state.dodge>0?0:Math.min(1,Math.max(0,state.speed/7.25||0));
+    speed=mix(speed,gait,1-Math.exp(-22*step));
+    phase+=step*(Number(state.speed)||0)*2.12;
+    const f=state.attack,hurt=clamp(Number(state.hurt)||0),dead=Boolean(state.dead);
+    const striking=Number.isFinite(f)&&f>=0&&f<1&&!jump&&!dead;
+    const wind=striking?smooth(f/.26)*(1-smooth((f-.28)/.18)):0;
+    const cut=striking?smooth((f-.22)/.23)*(1-smooth((f-.56)/.44)):0;
+    const twist=cut-wind*.76;
     for(const {a,b,s} of legs){
       const cycle=phase+(s>0?Math.PI:0);
-      a.rotation.x=Math.sin(cycle)*.57*speed+.084*strike+.81*tuck;
-      b.rotation.x=Math.max(0,Math.sin(cycle-.71))*.66*speed-.07+1.04*tuck;
-      a.rotation.z=s*.063;
+      a.rotation.x=Math.sin(cycle)*.64*speed-.12*cut+.90*jump;
+      b.rotation.x=Math.max(0,Math.cos(cycle))*.73*speed-.04+1.49*jump;
+      a.rotation.z=s*(.054+.11*cut+.13*jump);
     }
     for(const {a,b,s} of arms){
-      a.rotation.x=-.14+s*.48*Math.sin(phase)*speed+(s===1?(-.88*strike+.64*wind):.28*strike)-.87*tuck;
-      a.rotation.y=s===1?-.10-.94*strike:.15*strike;
-      a.rotation.z=s*(.10+speed*.04)+(s===1?(-.88*strike-.67*wind):-.20*strike);
-      b.rotation.x=-.31-.23*speed-(s===1?.44*strike:0)-.66*tuck;
-      b.rotation.z=s===1?-.24*wind:0;
+      a.rotation.x=-.14+s*.48*Math.sin(phase)*speed+(s===1?-.82*cut-.70*wind:.28*cut)-.95*jump;
+      a.rotation.y=s===1?-.06-1.10*cut+.94*wind:.14*cut;
+      a.rotation.z=s*(.08+speed*.04)+(s===1?-1.14*cut+.79*wind:-.18*cut);
+      b.rotation.x=-.28-.24*speed-(s===1?.36*cut+.84*wind:0)-.91*jump;
+      b.rotation.z=s===1?.36*wind-.25*cut:0;
     }
-    motion.position.y=Math.abs(Math.sin(phase))*speed*.057+Math.sin(t*2.15)*.017*(1-speed);
-    core.rotation.x=.16*-speed-.19*strike+.12*hurt;
-    core.rotation.y=.082*Math.sin(phase)*speed+strike*.43;
-    core.rotation.z=.044*Math.sin(phase)*speed-hurt*.13;
-    head.rotation.x=.09*speed+.025*Math.sin(t*2.97)-strike*.09;
-    head.rotation.y=-core.rotation.y*.43;
-    fall=mix(fall,dead?1:0,1-Math.exp(-7*step));motion.rotation.z=fall*1.46;
-    const spin=-2*Math.PI*roll;
-    motion.rotation.x=spin;motion.position.z=-.78*Math.sin(spin);
-    motion.position.y+=.78*(1-Math.cos(spin))-.11*fall-.22*tuck;
-    drape(speed*(1-fall)+tuck*.34,core.rotation.y,t);
-    flash(swing&&!dead&&!dodging?prog:0);
+    if(weaponGrip)weaponGrip.rotation.set(.275-.15*cut,.14*twist,.105+.46*twist);
+    core.rotation.x=.15*speed+.30*cut-.22*wind-.17*hurt;
+    core.rotation.y=.095*Math.sin(phase)*speed+.80*twist;
+    core.rotation.z=.048*Math.sin(phase)*speed-.11*hurt;
+    head.rotation.x=-.075*speed+.019*Math.sin(t*2.7)-.16*cut;
+    head.rotation.y=-core.rotation.y*.58;
+    fall=mix(fall,dead?1:0,1-Math.exp(-8*step));motion.rotation.z=fall*1.50;
+    // A low shoulder dip keeps the character readable and above the ground.
+    // The game moves the root already; the pose must not add another lunge.
+    motion.rotation.x=-.80*jump;motion.position.z=0;
+    motion.rotation.z+=.19*jump;
+    motion.position.y=Math.abs(Math.sin(phase))*speed*.036+Math.sin(t*2.15)*.01*(1-speed)-.21*fall-.16*jump;
+    drape(speed*(1-fall)+jump*.25,core.rotation.y,t);
+    flash(striking?f:0);
   }};
 }
 
@@ -56269,22 +56291,22 @@ function makeGuard(T,royal=false){
   return {object,update(state={},dt=0,t=0){
     const step=clamp(Number(dt)||0,0,.08);anim+=step;t=Number(t)||anim;
     speed=mix(speed,state.moving?1:0,1-Math.exp(-9*step));p+=step*(2.5+speed*7.7);
-    const hurt=clamp(Number(state.hurt)||0),strike=clamp(Number(state.swing)||0),sw=Math.sin(strike*Math.PI);
+    const hurt=clamp(Number(state.hurt)||0),load=clamp(Number(state.load)||0),lunge=clamp(Number(state.lunge)||0);
     const dead=Boolean(state.dead);fade=mix(fade,dead?1:0,1-Math.exp(-5.4*step));
     for(const {rig,s,front} of legs){
       const u=p+((s===1)===front?Math.PI:0),k=Math.sin(u);
-      rig.rotation.x=k*.448*speed+(front?-sw*.27:sw*.11);
-      rig.position.y=.848+Math.max(0,Math.cos(u))*.082*speed-(front?sw*.080:sw*.027);
+      rig.rotation.x=k*.448*speed+(front?-lunge*.35:load*.26);
+      rig.position.y=.848+Math.max(0,Math.cos(u))*.082*speed-(front?load*.06+lunge*.12:load*.11);
       rig.rotation.z=s*(.046+.22*fade);
     }
-    motion.rotation.x=.038*Math.sin(p*2)*speed+.18*sw-.095*hurt;
+    motion.rotation.x=.038*Math.sin(p*2)*speed-.21*load+.28*lunge-.095*hurt;
     motion.rotation.z=.021*Math.sin(p)*speed+fade*1.27+.11*hurt;
     motion.position.y=.018*Math.sin(t*2.1)+Math.abs(Math.sin(p))*speed*.045-fade*.756;
-    head.rotation.x=-.21*sw+.062*Math.cos(t*1.92)+hurt*.11;
+    head.rotation.x=.34*lunge-.22*load+.062*Math.cos(t*1.92)+hurt*.11;
     head.rotation.y=Math.sin(t*.88)*.085*(1-speed);head.rotation.z=-motion.rotation.z*.18;
-    head.position.z=-.606-sw*.137;
+    head.position.z=-.606-lunge*.29+load*.073;motion.position.z=load*.105-lunge*.18;
     tail.rotation.y=.39*Math.sin(t*2.43+p*.40);
-    tail.rotation.x=.075*Math.cos(t*2.02)-.14*sw;
+    tail.rotation.x=.075*Math.cos(t*2.02)-.09*load-.21*lunge;
     eye.visible=fade<.67;base.material=dead?materials.dead:hurt>.07?materials.hit:materials.surface;
   }};
 }
@@ -56644,7 +56666,7 @@ function setupUI(){
   const moves=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
   const actions={Space:'attack',ShiftLeft:'dodge',ShiftRight:'dodge',KeyE:'interact'};
   let screen='title',back='title',pid=null,cx=0,cy=0,radius=1,sx=0,sz=0,previousHp=-1,previousMax=-1,previousRunes=-1;
-  let runes=0,previousStamina=-1,bossHealth=-1;
+  let runes=0,previousStamina=-1,bossHealth=-1,isTrial=false;
   const stamina=$('ash-stamina'),hint=$('ash-prompt');
   const setText=(node,s)=>{if(node.textContent!==s)node.textContent=s;};
   const hide=(node,value)=>{if(node.hidden!==value)node.hidden=value;};
@@ -56684,9 +56706,13 @@ function setupUI(){
     else if(screen==='pause'||screen==='map')show('play');
     else if(screen==='help')show(back);
   }
-  function toggleMap(){if(screen==='play')show('map');else if(screen==='map')show('play');}
+  function toggleMap(){if(isTrial)return;if(screen==='play')show('map');else if(screen==='map')show('play');}
   $('map-game').addEventListener('click',toggleMap);
   $('map-back').addEventListener('click',toggleMap);
+  $('trial-game').addEventListener('click',()=>show('play'));
+  $('trial-end').addEventListener('click',()=>show('play'));
+  $('trial-home').addEventListener('click',()=>show('title'));
+  $('trial-exit').addEventListener('click',()=>show('title'));
   $('continue-game').addEventListener('click',()=>show('play'));
   $('start-game').addEventListener('click',()=>show('play'));
   $('restart-game').addEventListener('click',()=>show('play'));
@@ -56787,12 +56813,26 @@ function setupUI(){
       runeIcons.forEach((icon,i)=>icon.classList.toggle('lit',i<runes));
       setText($('ash-rune-text'),runes+' / 3 Runen');
     }
+    isTrial=state.chapter==='trial';
+    hide($('ash-trial'),!isTrial);hide($('map-game'),isTrial);hide($('trial-exit'),!isTrial);
+    hide($('ash-runes'),isTrial);
+    const clock=s=>{const t=Math.max(0,Number(s)||0);return Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0');};
+    if(isTrial){
+     setText($('ash-trial-time'),clock(state.elapsed));
+     setText($('ash-trial-wave'),'Welle '+state.trialWave+'/3 · '+state.trialLeft+' verbleibend');
+    }
     if(screen==='title'||screen==='end')return;
     if(state.won||state.dead){
       const win=!!state.won;
-      setText($('ash-end-name'),win?'Sieg':'Gefallen');
+      setText($('ash-end-name'),win?(isTrial?'Nachtprobe bestanden':'Sieg'):'Gefallen');
       const secs=Math.max(0,Math.round(state.finalTime||0));
       const time=secs?' Zeit: '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')+' min.':'';
+      hide($('trial-end'),!win||isTrial);hide($('trial-home'),!isTrial);
+      if(isTrial){
+        const best=state.trialBest?' Bestzeit im Browser: '+clock(state.trialBest)+'.':'';
+        setText($('ash-end-text'),win?'Drei Wellen geschafft. Zeit: '+clock(state.finalTime)+'.'+best:'Du bist in Welle '+state.trialWave+' gefallen.'+best);
+        setText($('restart-game'),'Nachtprobe wiederholen');show('end');return;
+      }
       setText($('ash-end-text'),win?'Der Sternenaltar leuchtet wieder. Der Hain ist gerettet.'+time:runes+' von 3 Runen gefunden.');
       setText($('restart-game'),win?'Noch einmal spielen':state.hasCheckpoint?'Ab Speicherpunkt':'Erneut versuchen');
       show('end');return;
@@ -56824,20 +56864,20 @@ function setupUI(){
 
 return {setupUI};})();
 const PART_court=(()=>{
-function buildCourt(T){
- const scene=new T.Scene();scene.background=new T.Color(0x12182f);scene.fog=new T.FogExp2(0x1d2541,.018);
+function buildCourt(T,{trial=false}={}){
+ const scene=new T.Scene();scene.background=new T.Color(trial?0x1c1225:0x12182f);scene.fog=new T.FogExp2(trial?0x281831:0x1d2541,.018);
  const group=new T.Group();scene.add(group,new T.HemisphereLight(0xc9d9ff,0x423e57,2.4));
  const moon=new T.DirectionalLight(0x8db8ff,3.15);moon.position.set(-14,28,-16);scene.add(moon);
  const rim=new T.DirectionalLight(0xf4c184,1.35);rim.position.set(6,7,10);scene.add(rim);
  const stone=new T.MeshStandardMaterial({color:0xffffff,roughness:.82});
  const brass=new T.MeshStandardMaterial({color:0xffffff,metalness:.18,roughness:.56});
- const gold=0xb69b66,blue=0x5d7297;
+ const gold=trial?0xc1805e:0xb69b66,blue=trial?0x87657f:0x5d7297;
  const marble=[],beads=[],bronze=[];
  const box=(list,x,y,z,w,h,d,c,ry=0)=>list.push([x,y,z,w,h,d,c,ry]);
  const seed=(i)=>{const a=Math.sin(i*12.9898+5.4)*43758.5453;return a-Math.floor(a);};
  box(marble,0,-.7,0,31,1.34,37,0x49577b);
  for(let z=0;z<18;z++)for(let x=0;x<15;x++){
-  const stripe=Math.abs(x-7)<2,c=new T.Color(stripe?0xa2aeca:0x68799a).multiplyScalar(.69+seed(z*17+x)*.28);
+  const stripe=Math.abs(x-7)<2,c=new T.Color(stripe?(trial?0xb0a09b:0xa2aeca):(trial?0x6d5f86:0x68799a)).multiplyScalar(.69+seed(z*17+x)*.28);
   box(marble,(x-7)*2,-.055,(z-8.5)*2,1.955,.11,1.955,c);
  }
  for(const s of [-1,1]){
@@ -56887,7 +56927,7 @@ function buildCourt(T){
  for(let i=0;i<3;i++)box(marble,0,.13+i*.15,altar.z,5.6-i*.91,.3,4.25-i*.66,0x9ba9c9);
  box(marble,0,1.02,altar.z,2.66,1.35,.95,0x7183ae);
  box(bronze,0,1.77,altar.z,2.9,.26,1.25,gold);
- const defs=[{x:7,z:-3,name:'Mond',mark:'☾',color:0x88cff7},{x:0,z:3,name:'Wurzel',mark:'⟁',color:0x8bf0ad},{x:-7,z:-3,name:'Flamme',mark:'♢',color:0xff9d64}];
+ const defs=trial?[]:[{x:7,z:-3,name:'Mond',mark:'☾',color:0x88cff7},{x:0,z:3,name:'Wurzel',mark:'⟁',color:0x8bf0ad},{x:-7,z:-3,name:'Flamme',mark:'♢',color:0xff9d64}];
  const glyphs=[];
  function emblem(name){
   const q=new T.Shape();
@@ -56932,6 +56972,7 @@ function buildCourt(T){
  halo.position.set(0,3.3,altar.z);group.add(halo);
  const orb=new T.Mesh(new T.IcosahedronGeometry(.78,1),new T.MeshStandardMaterial({color:0xa9d6ff,emissive:0x82bdff,emissiveIntensity:.35,roughness:.42}));
  orb.position.copy(halo.position);group.add(orb);
+ if(trial){halo.material.color.setHex(0xf4ad71);orb.material.color.setHex(0xf4bd84);orb.material.emissive.setHex(0xf09969);}
  return {scene,spots:defs,altar, update(t,steps,solved){
   halo.rotation.set(.15*Math.sin(t*.78),t*.28,0);
   orb.rotation.set(t*.23,t*.41,.38);orb.material.emissiveIntensity=solved?1.95:.28;
@@ -57086,7 +57127,7 @@ function errorScreen(){
  error.textContent='Aschenhain braucht einen Browser mit WebGL 2 und aktivierter Grafikbeschleunigung.';
  Object.assign(error.style,{position:'fixed',bottom:'1rem',left:'1rem',right:'1rem',zIndex:'100',padding:'1rem',borderRadius:'.7rem',background:'#301b19',color:'#ffe5c0'});
  document.body.append(error);
- for(const id of ['start-game','continue-game','restart-game']){const el=document.getElementById(id);if(el)el.disabled=true}
+ for(const id of ['start-game','continue-game','restart-game','trial-game']){const el=document.getElementById(id);if(el)el.disabled=true}
 }
 let renderer;
 try{
@@ -57198,8 +57239,12 @@ const player={
  hp:100,maxHp:100,object:actor.object
 };
 const ORDER=[1,2,0];
-let court=null;
-const state={chapter:'forest',constellation:[],relics:new Set(),discoveries:new Set(),hp:100,maxHp:100,nRunes:0,collected:new Set(),near:'',won:false,dead:false,opened:false,message:'',zone:'Die Kohlenwacht',quality:'Flüssig',started:false,guardLeft:guards.length,stamina:1,elapsed:0,bossMode:'dormant',bossHp:7,bossMax:7};
+let court=null,trial=null;
+const trialUnits=[];
+const TRIAL_WAVES=[[[0,0,2],[-4,3,2]],[[0,-2,3],[-5,2,2],[5,2,2]],[[0,-5,4],[-6,0,3],[6,0,3],[0,2,3]]];
+let trialDelay=0;
+const activeGuards=()=>state.chapter==='trial'?trialUnits:guards;
+const state={chapter:'forest',constellation:[],relics:new Set(),discoveries:new Set(),trialWave:0,trialLeft:0,trialBest:0,hp:100,maxHp:100,nRunes:0,collected:new Set(),near:'',won:false,dead:false,opened:false,message:'',zone:'Die Kohlenwacht',quality:'Flüssig',started:false,guardLeft:guards.length,stamina:1,elapsed:0,bossMode:'dormant',bossHp:7,bossMax:7};
 const metrics={draws:0,triangles:0,frameMs:0,dpr:1};
 const vCam=new T.Vector3(),vLook=new T.Vector3();
 const qualitys=['Flüssig','Sparsam','Scharf'];
@@ -57303,9 +57348,10 @@ function updateCompass(){
 }
 const zone=(x,z)=>z< -41?'Die Mondpforte':x< -37?'Nebelbach':z>34?'Die Kohlenwacht':x>18?'Die Glutlichtung':z< -12?'Die Echostufen':'Der Aschenhain';
 function notice(s,secs=4){state.message=s;messageT=secs;updateHud=0;}
-function playFx(type,x=player.x,y=player.y+1,z=player.z){effects.burst?.(x,y,z,type);effects.sound?.(type);}
+function playFx(type,x=player.x,y=player.y+1,z=player.z){if(state.chapter==='forest')effects.burst?.(x,y,z,type);effects.sound?.(type);}
 function nearest(){
  let hit=null,best=Infinity;
+ if(state.chapter==='trial')return null;
  if(state.chapter==='court'){
   for(const [i,p] of [...court.spots,court.altar].entries()){
    const d=(p.x-player.x)**2+(p.z-player.z)**2;
@@ -57397,19 +57443,27 @@ function swing(){
  if(player.attackAge<.54||player.roll>0||player.stagger>0)return;
  player.attackAge=0;player.attackResolved=false;
  // A short assist cone prevents touch steering from needing pixel-perfect aim.
- let aim=null,dist=2.95;
- for(const g of guards){
+ let aim=null,best=Infinity;
+ const fx=-Math.sin(player.angle),fz=-Math.cos(player.angle);
+ for(const g of activeGuards()){
   if(g.hp<=0)continue;
-  const d=Math.hypot(g.x-player.x,g.z-player.z);
-  if(d<dist){dist=d;aim=g;}
+  const dx=g.x-player.x,dz=g.z-player.z,d=Math.hypot(dx,dz),dot=d<.003?1:(fx*dx+fz*dz)/d;
+  const priority=d+.86*(1-dot);
+  if(d<2.95&&(d<1.12||dot>-.25)&&priority<best){best=priority;aim=g;}
  }
- if(BOSS.hp>0&&BOSS.mode!=='dormant'&&Math.hypot(BOSS.x-player.x,BOSS.z-player.z)<3.35)aim=BOSS;
- if(aim)player.angle=angle(player.angle,Math.atan2(player.x-aim.x,player.z-aim.z),.52);
+ if(state.chapter==='forest'&&BOSS.hp>0&&BOSS.mode!=='dormant'){
+  const dx=BOSS.x-player.x,dz=BOSS.z-player.z,d=Math.hypot(dx,dz);
+  if(d<3.35&&(d<1.12||(fx*dx+fz*dz)/d>-.25))aim=BOSS;
+ }
+ if(aim){
+  const wanted=Math.atan2(player.x-aim.x,player.z-aim.z)-player.angle;
+  player.angle+=clamp(Math.atan2(Math.sin(wanted),Math.cos(wanted))*.61,-.58,.58);
+ }
  playFx('attack',player.x-Math.sin(player.angle)*.95,player.y+1.05,player.z-Math.cos(player.angle)*.95);
 }
 function resolveStrike(){
  const bx=BOSS.x-player.x,bz=BOSS.z-player.z,bd=Math.hypot(bx,bz);
- if(BOSS.hp>0&&BOSS.mode!=='dormant'&&bd<3.12&&(bd<1||(-Math.sin(player.angle)*bx-Math.cos(player.angle)*bz)/bd>.12)){
+ if(state.chapter==='forest'&&BOSS.hp>0&&BOSS.mode!=='dormant'&&bd<3.12&&(bd<1||(-Math.sin(player.angle)*bx-Math.cos(player.angle)*bz)/bd>.12)){
   if(BOSS.mode==='recover'){
    BOSS.hp--;BOSS.wound=.3;
    playFx('hit',BOSS.x,land(BOSS.x,BOSS.z)+1.55,BOSS.z);
@@ -57420,7 +57474,7 @@ function resolveStrike(){
   }else if(BOSS.mode!=='windup'||messageT<.7)notice('Seine Rüstung hält. Schlag zu, wenn er sich erholt.',2.4);
  }
 
- for(const g of guards){
+ for(const g of activeGuards()){
   if(g.hp<=0)continue;
   const x=g.x-player.x,z=g.z-player.z,d=Math.hypot(x,z);
   if(d>2.65||d>.86&&(-Math.sin(player.angle)*x-Math.cos(player.angle)*z)/d<.16)continue;
@@ -57429,7 +57483,7 @@ function resolveStrike(){
   playFx('hit',g.x,land(g.x,g.z)+1.15,g.z);
   if(!g.hp){
    state.guardLeft--;
-   if(!runeGuarded(g.rune)&&!state.collected.has(g.rune))notice(`${runeSpots[g.rune].name}: Die Rune ist frei.`,3.2);
+   if(state.chapter==='forest'&&!runeGuarded(g.rune)&&!state.collected.has(g.rune))notice(`${runeSpots[g.rune].name}: Die Rune ist frei.`,3.2);
   }
  }
 }
@@ -57443,8 +57497,9 @@ function enterCourt(restored=false){
  if(!restored)saveCheckpoint(checkpoint?.last??2,true);
  notice('Hinter der Pforte liegt der Sternenhof. Lies die Inschrift am Altar.',6);
 }
-const playerGround=(x,z)=>state.chapter==='court'?0:land(x,z);
+const playerGround=(x,z)=>state.chapter==='forest'?land(x,z):0;
 function blocked(x,z){
+ if(state.chapter==='trial')return Math.abs(x)>11.5||Math.abs(z)>16.8;
  if(state.chapter==='court'){
   if(Math.abs(x)>11.5||Math.abs(z)>16.8)return true;
   return [...court.spots,court.altar].some(p=>(p.x-x)**2+(p.z-z)**2<1.3**2);
@@ -57469,9 +57524,9 @@ function stepPlayer(dt){
  const p=player;p.hurt=Math.max(0,p.hurt-dt);p.rollCD=Math.max(0,p.rollCD-dt);p.stagger=Math.max(0,p.stagger-dt);
  const ix=Number(input.x)||0,iz=Number(input.z)||0,len=Math.hypot(ix,iz),nx=ix/Math.max(1,len),nz=iz/Math.max(1,len);
  if(input.dodge&&p.rollCD<=0&&!p.stagger){
-  p.roll=.28;p.rollCD=.88;p.rollX=len>.14?ix/len:-Math.sin(p.angle);p.rollZ=len>.14?iz/len:-Math.cos(p.angle);p.attackAge=Math.max(p.attackAge,.30);if(state.chapter==='forest')playFx('dodge',p.x,p.y+.13,p.z);
+  p.roll=.28;p.rollCD=.88;p.rollX=len>.14?ix/len:-Math.sin(p.angle);p.rollZ=len>.14?iz/len:-Math.cos(p.angle);p.attackAge=1;p.attackResolved=true;p.angle=Math.atan2(-p.rollX,-p.rollZ);if(state.chapter!=='court')playFx('dodge',p.x,p.y+.13,p.z);
  }
- if(input.attack&&state.chapter==='forest')swing();
+ if(input.attack&&state.chapter!=='court')swing();
  const combat=p.attackAge<.33?.43:1;
  const speed=p.roll>0?14.0:7.25*combat*(p.stagger?.42:1);
  const tx=p.roll>0?p.rollX*speed:nx*speed,tz=p.roll>0?p.rollZ*speed:nz*speed,k=1-Math.exp(-dt*(p.roll?31:16));
@@ -57482,21 +57537,22 @@ function stepPlayer(dt){
  p.moving=Math.hypot(p.dx,p.dz)>.3;
  if(len>.12&&p.attackAge>.26&&!p.roll)p.angle=angle(p.angle,Math.atan2(-nx,-nz),1-Math.exp(-dt*17));
  p.attackAge+=dt;
- if(!p.attackResolved&&p.attackAge>=.12){p.attackResolved=true;resolveStrike();}
+ if(!p.attackResolved&&p.attackAge>=.19){p.attackResolved=true;resolveStrike();}
 }
 function stepGuards(dt){
- for(const g of guards){
+ const challenge=state.chapter==='trial';
+ for(const g of activeGuards()){
   if(g.hp<=0)continue;
   const dx=player.x-g.x,dz=player.z-g.z,d=Math.hypot(dx,dz);g.hold-=dt;g.wound=Math.max(0,g.wound-dt);g.walk=false;
   if(g.mode==='stagger'&&g.hold>0)continue;
   if(g.mode==='windup'){
-   if(g.hold<=0){if(d<=2.25)hurt(g.maxHp===4?27:21);g.mode='recover';g.hold=.98;}
+   if(g.hold<=0){if(d<=2.25)hurt(challenge?(g.maxHp===4?24:17):(g.maxHp===4?27:21));g.mode='recover';g.hold=.98;}
    continue;
   }
   if(g.mode==='recover'&&g.hold>0)continue;
   const leash=Math.hypot(player.x-g.homeX,player.z-g.homeZ);
   let gx=g.homeX,gz=g.homeZ;
-  if(d<12&&leash<18){
+  if(challenge||d<12&&leash<18){
    if(d<1.78){g.mode='windup';g.hold=.58;g.angle=angle(g.angle,Math.atan2(-dx,-dz),.85);continue;}
    gx=player.x;gz=player.z;g.mode='pursue';
   } else g.mode='watch';
@@ -57547,7 +57603,7 @@ function drawBoss(t,dt){
  keeper.object.visible=b.mode!=='dormant'&&(b.mode!=='fallen'||b.hold>0);
  if(keeper.object.visible){
   keeper.object.position.set(b.x,land(b.x,b.z),b.z);keeper.object.rotation.y=b.angle;
-  keeper.update({swing:b.mode==='windup'?1-clamp(b.hold/b.duration,0,1):1,hurt:b.wound,dead:b.mode==='fallen'},dt,t);
+  keeper.update({load:b.mode==='windup'?1-clamp(b.hold/b.duration,0,1):0,lunge:b.mode==='recover'?clamp((b.hold-(b.attack==='wave'?1.68:1.91)+.26)/.26,0,1):0,hurt:b.wound,dead:b.mode==='fallen'},dt,t);
  }
  const r=b.attack==='wave'?4.15:b.hp<=3?3.15:2.55;
  bossMark.visible=b.mode==='windup';bossPulse.visible=b.mode==='recover'&&b.hold>(b.attack==='wave'?1.32:1.55);
@@ -57561,6 +57617,57 @@ function drawBoss(t,dt){
   projectRing(bossPulse,b.markX,b.markZ,r*(.18+age/.36*.82),.19);
   bossPulse.material.opacity=Math.max(0,1-age/.36);
  }
+}
+function readBest(){
+ try{const t=Number(localStorage.getItem('aschenhain.trial-best.v1'));return t>0&&t<86400?t:0;}catch{return 0;}
+}
+function spawnTrialWave(n){
+ const members=TRIAL_WAVES[n-1];
+ for(const [i,g] of trialUnits.entries()){
+  const data=members[i];
+  if(!data){g.hp=0;g.hold=-2;g.body.object.visible=false;g.warning.visible=false;continue;}
+  const [x,z,maxHp]=data;
+  Object.assign(g,{x,z,homeX:x,homeZ:z,maxHp,hp:maxHp,angle:Math.PI,mode:'recover',hold:.75,wound:0,walk:false});
+ }
+ state.trialWave=n;state.trialLeft=members.length;state.guardLeft=members.length;trialDelay=0;
+ if(n>1){player.hp=Math.min(player.maxHp,player.hp+30);}
+ notice('Welle '+n+' von 3'+(n>1?' · +30 LP zwischen den Wellen.':''),2.6);
+ effects.sound?.('gate');
+}
+function startTrial(){
+ effects.startAudio?.();state.started=true;reset();
+ document.body.classList.add('in-game');
+ if(!trial){
+  trial=buildCourt(T,{trial:true});
+  for(let i=0;i<4;i++){
+   const body=makeGuard(T,i===0);
+   const warning=new T.Mesh(sealGeo,sealMat);warning.rotation.x=-Math.PI*.5;warning.visible=false;
+   trial.scene.add(body.object,warning);trialUnits.push({body,warning,rune:-1});
+  }
+ }
+ state.chapter='trial';state.trialBest=readBest();state.zone='Nachtprobe';
+ trial.scene.add(actor.object,heroShadow);
+ Object.assign(player,{x:0,z:10,y:0,dx:0,dz:0});placeCamera(1);
+ spawnTrialWave(1);updateHud=0;
+}
+function tickTrial(dt){
+ stepGuards(dt);state.trialLeft=state.guardLeft;
+ if(state.dead||state.trialLeft>0)return;
+ if(state.trialWave<3){
+  if(trialDelay===0)notice('Welle geschafft. Sammle dich.',2);
+  trialDelay+=dt;if(trialDelay>2)spawnTrialWave(state.trialWave+1);return;
+ }
+ state.won=true;state.finalTime=Math.max(.01,Math.round(state.elapsed*100)/100);
+ if(!state.trialBest||state.finalTime<state.trialBest){
+  state.trialBest=state.finalTime;
+  try{localStorage.setItem('aschenhain.trial-best.v1',String(state.trialBest));}catch{}
+ }
+ effects.sound?.('win');notice('Die Nachtprobe ist bestanden.',5);
+}
+function toTitle(){
+ state.started=false;reset();
+ const button=document.getElementById('continue-game');button.hidden=!checkpoint;
+ document.body.classList.remove('in-game');
 }
 function reset(saved=null){
  state.chapter='forest';state.constellation.length=0;scene.add(actor.object,heroShadow);
@@ -57610,9 +57717,11 @@ function setProfile(p){
  state.quality=qualitys[profile];const el=document.getElementById('quality-game');if(el)el.textContent='Grafik: '+state.quality;resize();updateHud=0;
 }
 const start=document.getElementById('start-game'),rest=document.getElementById('restart-game');
+for(const id of ['trial-game','trial-end'])document.getElementById(id).addEventListener('click',startTrial);
+for(const id of ['trial-home','trial-exit'])document.getElementById(id).addEventListener('click',toTitle);
 start?.addEventListener('click',()=>{clearCheckpoint();triggerStart();});
 document.getElementById('continue-game').addEventListener('click',()=>triggerStart(checkpoint));
-rest?.addEventListener('click',()=>{effects.startAudio?.();state.started=true;reset(checkpoint);});
+rest?.addEventListener('click',()=>{if(state.chapter==='trial'){startTrial();return;}effects.startAudio?.();state.started=true;reset(checkpoint);});
 for(const el of document.querySelectorAll('#quality-game,#graphics-setting,[data-quality-toggle]'))el.addEventListener('click',()=>setProfile((profile+1)%3));
 canvas.addEventListener('wheel',e=>{if(state.started&&!input.pause){e.preventDefault();cameraZoom=clamp(cameraZoom+e.deltaY*.0011,.82,1.38);}}, {passive:false});
 window.addEventListener('resize',resize);
@@ -57621,11 +57730,11 @@ function sim(dt){
  state.elapsed+=dt;
  stepPlayer(dt);if(state.chapter==='forest'){stepGuards(dt);tickBoss(dt);
  for(const [i,p] of relics.entries())if(!state.discoveries.has(i)&&(p.x-player.x)**2+(p.z-player.z)**2<13**2){state.discoveries.add(i);notice('Entdeckt: '+p.name,3.1);}
- }state.bossMode=BOSS.mode;state.bossHp=BOSS.hp;
+ }else if(state.chapter==='trial')tickTrial(dt);state.bossMode=BOSS.mode;state.bossHp=BOSS.hp;
  if(input.interact)next();
  input.attack=input.interact=input.dodge=false;
  if(state.chapter==='forest'&&state.opened&&player.z<-53.2&&player.z>-57&&Math.abs(player.x)<2.20)enterCourt();
- state.hp=player.hp;state.zone=state.chapter==='court'?'Der Sternenhof':zone(player.x,player.z);state.stamina=1-player.rollCD/.88;
+ state.hp=player.hp;state.zone=state.chapter==='trial'?'Nachtprobe':state.chapter==='court'?'Der Sternenhof':zone(player.x,player.z);state.stamina=1-player.rollCD/.88;
  closest=nearest();
  state.near=closest?.kind==='relic'?'Relikt bergen':closest?.kind==='sign'?'Zeichen „'+closest.p.name+'“ berühren':closest?.kind==='altar'?(state.constellation.length===3?'Sternenaltar entzünden':'Inschrift des Altars lesen'):closest?.kind==='camp'?'Am Lagerfeuer rasten':closest?.kind==='gate'?(state.opened?'Durch die Pforte treten':state.nRunes===3?BOSS.mode==='fallen'?'Mondpforte öffnen':'Mondhirsch besiegen':'Mondpforte untersuchen'):closest?.kind==='rune'?(runeGuarded(closest.i)?'Rune durch Wächter gebunden':'Rune bergen'):'';
  if(messageT>0){messageT-=dt;if(messageT<=0)state.message='';}
@@ -57633,22 +57742,24 @@ function sim(dt){
 function display(t,dt){
  actor.object.position.set(player.x,player.y-(player.roll>0?.06:0),player.z);
  actor.object.rotation.y=player.angle;
- actor.update({moving:player.moving,swing:Math.min(1,player.attackAge/.51),hurt:player.hurt,dead:state.dead,dodge:player.roll},dt,t);
+ actor.update({speed:Math.hypot(player.dx,player.dz),attack:Math.min(1,player.attackAge/.54),hurt:player.hurt,dead:state.dead,dodge:player.roll},dt,t);
  heroShadow.position.set(player.x,playerGround(player.x,player.z)+.105,player.z);
  if(state.chapter==='court'){
   court.update(t,state.constellation,state.constellation.length===3);
   placeCamera(1-Math.exp(-dt*13));return;
  }
- for(const g of guards){
+ const challenge=state.chapter==='trial';
+ for(const g of activeGuards()){
   g.body.object.visible=g.hp>0||g.hold> -1.6;
   if(!g.body.object.visible){g.warning.visible=false;continue;}
   if(g.hp<=0)g.hold-=dt;
-  g.body.object.position.set(g.x,land(g.x,g.z),g.z);
+  g.body.object.position.set(g.x,challenge?0:land(g.x,g.z),g.z);
   g.body.object.rotation.y=g.angle;
-  g.body.update({moving:g.walk,swing:g.mode==='windup'?1-clamp(g.hold/.58,0,1):1,hurt:g.wound,dead:g.hp<=0},dt,t);
+  g.body.update({moving:g.walk,load:g.mode==='windup'?1-clamp(g.hold/.58,0,1):0,lunge:g.mode==='recover'?clamp((g.hold-.70)/.28,0,1):0,hurt:g.wound,dead:g.hp<=0},dt,t);
   g.warning.visible=g.hp>0&&g.mode==='windup';
-  if(g.warning.visible){g.warning.position.set(g.x,land(g.x,g.z)+.12,g.z);g.warning.scale.setScalar(3.9+.45*Math.sin(t*22));}
+  if(g.warning.visible){g.warning.position.set(g.x,(challenge?0:land(g.x,g.z))+.12,g.z);g.warning.scale.setScalar(3.9+.45*Math.sin(t*22));}
  }
+ if(challenge){trial.update(t,[],state.won);placeCamera(1-Math.exp(-dt*13));return;}
  sidePlaces.update(t,player.x,player.z,state.relics);
  drawBoss(t,dt);
  fire.rotation.y=t*1.35;fire.scale.y=1.13+.19*Math.sin(t*13.8)+.11*Math.sin(t*23.9);
@@ -57694,13 +57805,13 @@ function animate(now){
  display(now*.001,minGap?Math.min(.08,paintDelta*.001):dt);
  if(++hudFrame%5===0||!updateHud){
   updateHud=1;state.hp=player.hp;state.ds=Math.round(1000/Math.max(1,metrics.frameMs));
-  ui.update(state);updateCompass();
+  ui.update(state);if(state.chapter!=='trial')updateCompass();
  }
- renderer.render(state.chapter==='court'?court.scene:scene,camera);
+ renderer.render(state.chapter==='trial'?trial.scene:state.chapter==='court'?court.scene:scene,camera);
  metrics.draws=renderer.info.render.calls;metrics.triangles=renderer.info.render.triangles;
 }
 setProfile(0);display(0,.1);ui.update(state);
-window.__aschenhain={state,player,metrics,useNearest:next,reset,land,guards,runeSpots,relics,boss:BOSS,get court(){return court;}};
+window.__aschenhain={state,player,metrics,useNearest:next,reset,land,guards,runeSpots,relics,boss:BOSS,trialUnits,get court(){return court;}};
 requestAnimationFrame(animate);
 
 })();

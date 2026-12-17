@@ -232,29 +232,36 @@ function cloak(T,parent){
   fit(0,0,0);g.computeVertexNormals();return fit;
 }
 
-function attackTrace(T,root){
-  const segment=22,arr=new Float32Array((segment+1)*6),colors=[],ix=[];
-  for(let i=0;i<=segment;i++){
+function attackTrace(T,root,getWeapon){
+  // The ribbon follows the modeled blade, not a separately animated arc.
+  const segment=12,count=segment+1,arr=new Float32Array(count*6),colors=[],ix=[];
+  const samples=new Float32Array(arr.length),a=new T.Vector3(),b=new T.Vector3();
+  for(let i=0;i<count;i++){
     const f=i/segment;
-    colors.push(.02+f*.42,.05+f*.7,.02+f*.34,.02+f*.27,.04+f*.22,.01+f*.19);
-    if(i===segment)break;
-    const a=2*i;ix.push(a,a+1,a+2,a+1,a+3,a+2);
+    colors.push(f*.74,f*.41,f*.18,f*.30,f*.15,f*.05);
+    if(i<segment){const j=2*i;ix.push(j,j+1,j+2,j+1,j+3,j+2);}
   }
-  const g=new T.BufferGeometry(),a=new T.BufferAttribute(arr,3).setUsage(T.DynamicDrawUsage);
-  g.setAttribute('position',a);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(ix);
+  const geo=new T.BufferGeometry(),positions=new T.BufferAttribute(arr,3).setUsage(T.DynamicDrawUsage);
+  geo.setAttribute('position',positions);geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(ix);
   const m=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});
-  const o=new T.Mesh(g,m);root.add(o);o.name='bronze edge flash';o.frustumCulled=false;o.visible=false;
+  const ribbon=new T.Mesh(geo,m);root.add(ribbon);ribbon.name='Spur der Schwertklinge';ribbon.frustumCulled=false;ribbon.visible=false;
+  let length=0;
   return f=>{
-    o.visible=f>.30&&f<.73;
-    if(!o.visible)return;
-    m.opacity=Math.sin(clamp((f-.30)/.43)*Math.PI)*.68;
-    const arc=mix(-.83,1.25,clamp((f-.25)/.54));
-    for(let i=0;i<=segment;i++){
-      const t=i/segment,theta=arc-(1-t)*.65,r=1.04-.046*Math.cos(t*3.1),v=Math.sin(t*Math.PI)*.11+.007;
-      arr[6*i]=r*Math.sin(theta);arr[6*i+1]=1.12-.25*theta;arr[6*i+2]=-r*Math.cos(theta);
-      arr[6*i+3]=(r-v)*Math.sin(theta);arr[6*i+4]=1.11-.25*theta-v*.36;arr[6*i+5]=-(r-v)*Math.cos(theta);
+    const active=f>=.25&&f<=.66;
+    if(!active){length=0;ribbon.visible=false;return;}
+    const weapon=getWeapon();if(!weapon)return;
+    a.set(0,-.725,0);b.set(0,-.18,0);weapon.localToWorld(a);weapon.localToWorld(b);
+    samples.copyWithin(0,6);samples.set([a.x,a.y,a.z,b.x,b.y,b.z],segment*6);
+    length=Math.min(count,length+1);ribbon.visible=length>=2;
+    if(!ribbon.visible)return;
+    const start=count-length,inv=root.matrixWorld.clone().invert();
+    for(let i=0;i<count;i++){
+      const src=Math.max(i,start)*6,j=i*6;
+      a.set(samples[src],samples[src+1],samples[src+2]).applyMatrix4(inv);
+      b.set(samples[src+3],samples[src+4],samples[src+5]).applyMatrix4(inv);
+      arr.set([a.x,a.y,a.z,b.x,b.y,b.z],j);
     }
-    a.needsUpdate=true;
+    m.opacity=.8*(1-.45*clamp((f-.52)/.14));positions.needsUpdate=true;
   };
 }
 
@@ -263,58 +270,61 @@ export function makeHero(T){
   object.name='Travelling swordsman';
   model(T,core,'teal mantle and plated jerkin',torso).castShadow=true;
   model(T,head,'pointed raven hood',hood);
-  const arms=[],legs=[];
+  const arms=[],legs=[];let weaponGrip;
   for(const s of [-1,1]){
     const a=joint(T,core,s*.219,1.439),b=joint(T,a,0,-.279);
     model(T,a,'adventurer shoulder '+s,upperArm(s));model(T,b,'adventurer bracer '+s,foreArm(s));
     if(s===1){
-      const p=joint(T,b,.005,-.239,-.035);p.rotation.set(.275,0,.105);model(T,p,'Witchlight sword',sword,'blade');
+      const p=weaponGrip=joint(T,b,.005,-.239,-.035);p.rotation.set(.275,0,.105);model(T,p,'Witchlight sword',sword,'blade');
     }
     arms.push({a,b,s});
     const c=joint(T,motion,s*.095,.874),d=joint(T,c,0,-.410);
     model(T,c,'leather greave lining',hip);model(T,d,'weathered travelling boot',boot);
     legs.push({a:c,b:d,s});
   }
-  const drape=cloak(T,core),flash=attackTrace(T,object);
-  let speed=0,phase=0,anim=0,lastSwing=0,isCountdown=true,fall=0;
+  const drape=cloak(T,core),flash=attackTrace(T,object,()=>weaponGrip);
+  const smooth=(x)=>{const a=clamp(x);return a*a*(3-2*a);};
+  let speed=0,phase=0,anim=0,fall=0;
   return {object,update(state={},dt=0,t=0){
     const step=clamp(Number(dt)||0,0,.08);
     anim+=step;t=Number(t)||anim;
-    speed=mix(speed,state.moving?1:0,1-Math.exp(-11*step));
-    phase+=step*(3.25+speed*6.05);
-    const swing=clamp(Number(state.swing)||0),hurt=clamp(Number(state.hurt)||0),dead=Boolean(state.dead);
-    if(swing>0&&lastSwing===0)isCountdown=swing>=.6;
-    if(lastSwing&&swing&&Math.abs(lastSwing-swing)>.005&&Math.abs(lastSwing-swing)<.5)isCountdown=swing<lastSwing;
-    const prog=swing===0?0:isCountdown?1-swing:swing;
-    lastSwing=swing;
-    const dodging=Number(state.dodge)>0&&!dead,
-      roll=dodging?clamp(1-state.dodge/.28):0,tuck=Math.sin(roll*Math.PI),
-      strike=swing>0&&!dodging?Math.sin(prog*Math.PI)**.78:0,wind=swing>0&&!dodging?Math.sin(prog*Math.PI*2):0;
+    const roll=state.dodge>0?clamp(1-state.dodge/.28):0;
+    const jump=state.dodge>0?Math.sin(roll*Math.PI):0;
+    const gait=state.dodge>0?0:Math.min(1,Math.max(0,state.speed/7.25||0));
+    speed=mix(speed,gait,1-Math.exp(-22*step));
+    phase+=step*(Number(state.speed)||0)*2.12;
+    const f=state.attack,hurt=clamp(Number(state.hurt)||0),dead=Boolean(state.dead);
+    const striking=Number.isFinite(f)&&f>=0&&f<1&&!jump&&!dead;
+    const wind=striking?smooth(f/.26)*(1-smooth((f-.28)/.18)):0;
+    const cut=striking?smooth((f-.22)/.23)*(1-smooth((f-.56)/.44)):0;
+    const twist=cut-wind*.76;
     for(const {a,b,s} of legs){
       const cycle=phase+(s>0?Math.PI:0);
-      a.rotation.x=Math.sin(cycle)*.57*speed+.084*strike+.81*tuck;
-      b.rotation.x=Math.max(0,Math.sin(cycle-.71))*.66*speed-.07+1.04*tuck;
-      a.rotation.z=s*.063;
+      a.rotation.x=Math.sin(cycle)*.64*speed-.12*cut+.90*jump;
+      b.rotation.x=Math.max(0,Math.cos(cycle))*.73*speed-.04+1.49*jump;
+      a.rotation.z=s*(.054+.11*cut+.13*jump);
     }
     for(const {a,b,s} of arms){
-      a.rotation.x=-.14+s*.48*Math.sin(phase)*speed+(s===1?(-.88*strike+.64*wind):.28*strike)-.87*tuck;
-      a.rotation.y=s===1?-.10-.94*strike:.15*strike;
-      a.rotation.z=s*(.10+speed*.04)+(s===1?(-.88*strike-.67*wind):-.20*strike);
-      b.rotation.x=-.31-.23*speed-(s===1?.44*strike:0)-.66*tuck;
-      b.rotation.z=s===1?-.24*wind:0;
+      a.rotation.x=-.14+s*.48*Math.sin(phase)*speed+(s===1?-.82*cut-.70*wind:.28*cut)-.95*jump;
+      a.rotation.y=s===1?-.06-1.10*cut+.94*wind:.14*cut;
+      a.rotation.z=s*(.08+speed*.04)+(s===1?-1.14*cut+.79*wind:-.18*cut);
+      b.rotation.x=-.28-.24*speed-(s===1?.36*cut+.84*wind:0)-.91*jump;
+      b.rotation.z=s===1?.36*wind-.25*cut:0;
     }
-    motion.position.y=Math.abs(Math.sin(phase))*speed*.057+Math.sin(t*2.15)*.017*(1-speed);
-    core.rotation.x=.16*-speed-.19*strike+.12*hurt;
-    core.rotation.y=.082*Math.sin(phase)*speed+strike*.43;
-    core.rotation.z=.044*Math.sin(phase)*speed-hurt*.13;
-    head.rotation.x=.09*speed+.025*Math.sin(t*2.97)-strike*.09;
-    head.rotation.y=-core.rotation.y*.43;
-    fall=mix(fall,dead?1:0,1-Math.exp(-7*step));motion.rotation.z=fall*1.46;
-    const spin=-2*Math.PI*roll;
-    motion.rotation.x=spin;motion.position.z=-.78*Math.sin(spin);
-    motion.position.y+=.78*(1-Math.cos(spin))-.11*fall-.22*tuck;
-    drape(speed*(1-fall)+tuck*.34,core.rotation.y,t);
-    flash(swing&&!dead&&!dodging?prog:0);
+    if(weaponGrip)weaponGrip.rotation.set(.275-.15*cut,.14*twist,.105+.46*twist);
+    core.rotation.x=.15*speed+.30*cut-.22*wind-.17*hurt;
+    core.rotation.y=.095*Math.sin(phase)*speed+.80*twist;
+    core.rotation.z=.048*Math.sin(phase)*speed-.11*hurt;
+    head.rotation.x=-.075*speed+.019*Math.sin(t*2.7)-.16*cut;
+    head.rotation.y=-core.rotation.y*.58;
+    fall=mix(fall,dead?1:0,1-Math.exp(-8*step));motion.rotation.z=fall*1.50;
+    // A low shoulder dip keeps the character readable and above the ground.
+    // The game moves the root already; the pose must not add another lunge.
+    motion.rotation.x=-.80*jump;motion.position.z=0;
+    motion.rotation.z+=.19*jump;
+    motion.position.y=Math.abs(Math.sin(phase))*speed*.036+Math.sin(t*2.15)*.01*(1-speed)-.21*fall-.16*jump;
+    drape(speed*(1-fall)+jump*.25,core.rotation.y,t);
+    flash(striking?f:0);
   }};
 }
 
@@ -425,22 +435,22 @@ export function makeGuard(T,royal=false){
   return {object,update(state={},dt=0,t=0){
     const step=clamp(Number(dt)||0,0,.08);anim+=step;t=Number(t)||anim;
     speed=mix(speed,state.moving?1:0,1-Math.exp(-9*step));p+=step*(2.5+speed*7.7);
-    const hurt=clamp(Number(state.hurt)||0),strike=clamp(Number(state.swing)||0),sw=Math.sin(strike*Math.PI);
+    const hurt=clamp(Number(state.hurt)||0),load=clamp(Number(state.load)||0),lunge=clamp(Number(state.lunge)||0);
     const dead=Boolean(state.dead);fade=mix(fade,dead?1:0,1-Math.exp(-5.4*step));
     for(const {rig,s,front} of legs){
       const u=p+((s===1)===front?Math.PI:0),k=Math.sin(u);
-      rig.rotation.x=k*.448*speed+(front?-sw*.27:sw*.11);
-      rig.position.y=.848+Math.max(0,Math.cos(u))*.082*speed-(front?sw*.080:sw*.027);
+      rig.rotation.x=k*.448*speed+(front?-lunge*.35:load*.26);
+      rig.position.y=.848+Math.max(0,Math.cos(u))*.082*speed-(front?load*.06+lunge*.12:load*.11);
       rig.rotation.z=s*(.046+.22*fade);
     }
-    motion.rotation.x=.038*Math.sin(p*2)*speed+.18*sw-.095*hurt;
+    motion.rotation.x=.038*Math.sin(p*2)*speed-.21*load+.28*lunge-.095*hurt;
     motion.rotation.z=.021*Math.sin(p)*speed+fade*1.27+.11*hurt;
     motion.position.y=.018*Math.sin(t*2.1)+Math.abs(Math.sin(p))*speed*.045-fade*.756;
-    head.rotation.x=-.21*sw+.062*Math.cos(t*1.92)+hurt*.11;
+    head.rotation.x=.34*lunge-.22*load+.062*Math.cos(t*1.92)+hurt*.11;
     head.rotation.y=Math.sin(t*.88)*.085*(1-speed);head.rotation.z=-motion.rotation.z*.18;
-    head.position.z=-.606-sw*.137;
+    head.position.z=-.606-lunge*.29+load*.073;motion.position.z=load*.105-lunge*.18;
     tail.rotation.y=.39*Math.sin(t*2.43+p*.40);
-    tail.rotation.x=.075*Math.cos(t*2.02)-.14*sw;
+    tail.rotation.x=.075*Math.cos(t*2.02)-.09*load-.21*lunge;
     eye.visible=fade<.67;base.material=dead?materials.dead:hurt>.07?materials.hit:materials.surface;
   }};
 }

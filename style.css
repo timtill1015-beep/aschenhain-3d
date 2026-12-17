@@ -223,3 +223,10 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#18282d;col
 #ash-ui #court-atlas .court-mark.done{fill:#bdddff}
 #ash-ui #ash-atlas .atlas-side{fill:#151d24;stroke:#e6c6a0;stroke-width:.7}
 #ash-ui #ash-atlas .atlas-side.done{fill:#dfb072}
+#ash-ui #ash-trial{position:absolute;top:calc(var(--top) + 52px);left:var(--left);width:min(230px,calc(100% - 32px));padding:7px 10px;background:#1a1424ec;border:1px solid #c4927c69;border-radius:4px}
+#ash-ui #ash-trial>div{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+#ash-ui #ash-trial p{color:#e8cdb5;font-size:11px;margin-top:3px}
+#ash-ui [data-screen=play] #ash-trial-time{font-variant-numeric:tabular-nums}
+#ash-ui .ash-card :is(#trial-end,#trial-home){margin-top:7px}
+@media (max-width:520px){#ash-ui #ash-trial{top:calc(var(--top) + 62px)}}
+body:has(#ash-trial:not([hidden])) #ash-nav{display:none}

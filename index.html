@@ -32,6 +32,7 @@
     <div class="ash-actions">
       <button id="start-game" class="ash-gold" type="button">Spiel starten <span aria-hidden="true">→</span></button>
       <button id="continue-game" class="ash-quiet" type="button" hidden>Fortsetzen</button>
+      <button id="trial-game" class="ash-quiet" type="button">Nachtprobe</button>
       <button id="info-game" class="ash-quiet" type="button"><span class="ash-help-icon" aria-hidden="true">?</span>Steuerung</button>
     </div>
   </section>
@@ -57,6 +58,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="3" d="M8 5v14m8-14v14"/></svg>
       </button>
     </section>
+    <div id="ash-trial" hidden><div><strong>Nachtprobe</strong><span id="ash-trial-time">0:00</span></div><p id="ash-trial-wave"></p></div>
     <div id="ash-boss" hidden><div><strong>Der Mondhirsch</strong><span id="ash-boss-phase"></span></div><div id="ash-boss-hp" role="meter" aria-label="Lebenspunkte des Mondhirschs" aria-valuemin="0" aria-valuemax="7" aria-valuenow="7"><i></i></div></div>
     <div id="ash-alerts" role="status" aria-live="polite" aria-atomic="true">
       <p id="ash-message" hidden></p>
@@ -81,6 +83,7 @@
       <h2 id="ash-pause-name">Pause</h2>
       <div class="ash-actions">
         <button id="resume-game" class="ash-gold" type="button">Weiterspielen</button>
+        <button id="trial-exit" class="ash-quiet" type="button" hidden>Zurück zum Hauptmenü</button>
         <button id="quality-game" class="ash-quiet" type="button">Grafik: Flüssig</button><button id="pause-info" class="ash-quiet" type="button">Steuerung</button>
       </div>
     </div>
@@ -137,6 +140,8 @@
       <h2 id="ash-end-name">Besiegt</h2>
       <p id="ash-end-text"></p>
       <button id="restart-game" class="ash-gold" type="button">Erneut versuchen</button>
+      <button id="trial-end" class="ash-quiet" type="button" hidden>Nachtprobe spielen</button>
+      <button id="trial-home" class="ash-quiet" type="button" hidden>Hauptmenü</button>
     </div>
   </section>
 </div>
