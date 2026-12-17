@@ -20,6 +20,10 @@ Die **Nachtprobe** im Hauptmenü ist ein separater Arena-Modus: drei
 Gegnerwellen auf Zeit, 30 LP Erholung zwischen den Wellen und eine Bestzeit
 im eigenen Browser. Der Story-Spielstand wird dabei nicht verändert.
 
+Im **Training** lernst du Hieb, Ausweichen, Parade und Konter an einem
+Übungswächter. Ein Fehler kostet keine Lebenspunkte und der Story-Spielstand
+sowie die Nachtproben-Bestzeit bleiben unverändert.
+
 ## Spielen
 
 **Aschenhain.html** herunterladen und in einem Browser mit WebGL 2 öffnen.

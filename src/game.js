@@ -38,7 +38,7 @@ function errorScreen(){
  error.textContent='Aschenhain braucht einen Browser mit WebGL 2 und aktivierter Grafikbeschleunigung.';
  Object.assign(error.style,{position:'fixed',bottom:'1rem',left:'1rem',right:'1rem',zIndex:'100',padding:'1rem',borderRadius:'.7rem',background:'#301b19',color:'#ffe5c0'});
  document.body.append(error);
- for(const id of ['start-game','continue-game','restart-game','trial-game']){const el=document.getElementById(id);if(el)el.disabled=true}
+ for(const id of ['start-game','continue-game','restart-game','trial-game','practice-game']){const el=document.getElementById(id);if(el)el.disabled=true}
 }
 let renderer;
 try{
@@ -156,9 +156,9 @@ const ORDER=[1,2,0];
 let court=null,trial=null;
 const trialUnits=[];
 const TRIAL_WAVES=[[[0,0,2],[-4,3,2]],[[0,-2,3],[-5,2,2],[5,2,2]],[[0,-5,4],[-6,0,3],[6,0,3],[0,2,3]]];
-let trialDelay=0;
+let trialDelay=0,practiceDodge=false;
 const activeGuards=()=>state.chapter==='trial'?trialUnits:guards;
-const state={chapter:'forest',constellation:[],relics:new Set(),discoveries:new Set(),trialWave:0,trialLeft:0,trialBest:0,hp:100,maxHp:100,nRunes:0,collected:new Set(),near:'',won:false,dead:false,opened:false,message:'',zone:'Die Kohlenwacht',quality:'Flüssig',started:false,guardLeft:guards.length,stamina:1,parryReady:1,counterReady:false,elapsed:0,bossMode:'dormant',bossHp:7,bossMax:7};
+const state={chapter:'forest',constellation:[],relics:new Set(),discoveries:new Set(),trialWave:0,trialLeft:0,trialBest:0,practiceMode:false,practiceStep:0,practiceCue:'',hp:100,maxHp:100,nRunes:0,collected:new Set(),near:'',won:false,dead:false,opened:false,message:'',zone:'Die Kohlenwacht',quality:'Flüssig',started:false,guardLeft:guards.length,stamina:1,parryReady:1,counterReady:false,elapsed:0,bossMode:'dormant',bossHp:7,bossMax:7};
 const metrics={draws:0,triangles:0,frameMs:0,dpr:1};
 const vCam=new T.Vector3(),vLook=new T.Vector3();
 const qualitys=['Flüssig','Sparsam','Scharf'];
@@ -356,10 +356,12 @@ function hurt(damage,attacker=null){
   if(d<.64||(-Math.sin(player.angle)*x-Math.cos(player.angle)*z)/d>.32){
    Object.assign(player,{parryTime:0,parryFlash:.33,counterTime:1.75,counterTarget:attacker,hurt:.13});
    attacker.mode='stagger';attacker.hold=.94;attacker.wound=.18;
+   if(state.practiceMode&&state.practiceStep===2){state.practiceStep=3;state.practiceCue='Jetzt zuschlagen!';}
    playFx('parry',player.x-Math.sin(player.angle)*.95,player.y+1.0,player.z-Math.cos(player.angle)*.95);
    notice('Pariert! Dein nächster Treffer gegen diesen Wächter zählt doppelt.',2.2);return true;
   }
  }
+ if(state.practiceMode){state.practiceCue='Zu früh oder zu spät. Kein Schaden im Training: Versuch es noch einmal.';return false;}
  player.hp=Math.max(0,player.hp-damage);player.hurt=.68;player.stagger=.18;
  playFx('hit');if(player.hp<=0){state.hp=0;state.dead=true;finishT=.5;notice('Der Nebel hat dich eingeholt.')}
 }
@@ -403,6 +405,18 @@ function resolveStrike(){
   const x=g.x-player.x,z=g.z-player.z,d=Math.hypot(x,z);
   if(d>2.65||d>.86&&(-Math.sin(player.angle)*x-Math.cos(player.angle)*z)/d<.16)continue;
   const riposte=player.counterTime>0&&player.counterTarget===g;
+  if(state.practiceMode){
+   g.wound=.20;
+   if(state.practiceStep===0){
+    state.practiceStep=1;state.practiceCue='Treffer! Bleib in Reichweite, bis der Wächter ausholt.';
+    g.mode='recover';g.hold=.93;
+   }else if(state.practiceStep===3&&riposte){
+    state.practiceStep=4;state.practiceCue='';state.won=true;
+    player.counterTime=0;player.counterTarget=null;player.parryFlash=.26;
+    playFx('win');notice('Gelernt: Schlag, Ausweichen, Parade und Konter.',3);
+   }else if(state.practiceStep===3)state.practiceCue='Pariere erneut, um das Konterfenster wieder zu öffnen.';
+   return;
+  }
   g.hp=Math.max(0,g.hp-(riposte?2:1));
   if(riposte){
    player.counterTime=0;player.counterTarget=null;player.parryFlash=.28;
@@ -462,6 +476,10 @@ function stepPlayer(dt){
   p.parryTime=PARRY_WINDOW;p.parryCD=PARRY_CD;p.attackAge=1;p.attackResolved=true;
  }
  if(input.dodge&&p.rollCD<=0&&!p.stagger){
+  if(state.practiceMode&&state.practiceStep===1){
+   const g=trialUnits[0];
+   if(g.mode==='windup'&&g.hold<=.32&&Math.hypot(g.x-p.x,g.z-p.z)<2.95)practiceDodge=true;
+  }
   p.roll=.28;p.rollCD=.88;p.parryTime=0;p.rollX=len>.14?ix/len:-Math.sin(p.angle);p.rollZ=len>.14?iz/len:-Math.cos(p.angle);p.attackAge=1;p.attackResolved=true;p.angle=Math.atan2(-p.rollX,-p.rollZ);if(state.chapter!=='court')playFx('dodge',p.x,p.y+.13,p.z);
  }
  if(input.attack&&state.chapter!=='court')swing();
@@ -572,7 +590,7 @@ function spawnTrialWave(n){
  notice('Welle '+n+' von 3'+(n>1?' · +30 LP zwischen den Wellen.':''),2.6);
  effects.sound?.('gate');
 }
-function startTrial(){
+function startTrial(practice=false){
  effects.startAudio?.();state.started=true;reset();
  document.body.classList.add('in-game');
  if(!trial){
@@ -583,12 +601,51 @@ function startTrial(){
    trial.scene.add(body.object,warning);trialUnits.push({body,warning,rune:-1});
   }
  }
- state.chapter='trial';state.trialBest=readBest();state.zone='Nachtprobe';
+ state.chapter='trial';state.practiceMode=practice;state.trialBest=readBest();state.zone=practice?'Training':'Nachtprobe';
  trial.scene.add(actor.object,heroShadow);
  Object.assign(player,{x:0,z:10,y:0,dx:0,dz:0});placeCamera(1);
- spawnTrialWave(1);updateHud=0;
+ if(practice){
+  for(const [i,g] of trialUnits.entries()){
+   Object.assign(g,{x:0,z:0,homeX:0,homeZ:0,maxHp:5,hp:i?0:5,angle:Math.PI,mode:'recover',hold:i?-2:.3,wound:0,walk:false});
+   g.warning.visible=false;
+  }
+  state.trialLeft=state.guardLeft=1;state.practiceStep=0;state.practiceCue='';practiceDodge=false;
+  notice('Training: Der Wächter verursacht hier keinen Schaden.',3.1);
+ }else spawnTrialWave(1);
+ updateHud=0;
+}
+function tickPractice(dt){
+ const g=trialUnits[0],p=player;
+ g.wound=Math.max(0,g.wound-dt);g.walk=false;
+ const dx=p.x-g.x,dz=p.z-g.z,d=Math.hypot(dx,dz);
+ const phase=state.practiceStep;
+ if(phase===0||phase===4)return;
+ g.hold-=dt;
+ if(g.mode==='stagger'&&g.hold>0)return;
+ if(g.mode==='windup'){
+  if(g.hold>0)return;
+  if(phase===1&&practiceDodge){
+   practiceDodge=false;state.practiceStep=2;
+   state.practiceCue='Ausgewichen! Jetzt bleib vorne und warte auf seine nächste Attacke.';
+   g.mode='recover';g.hold=1.22;return;
+  }
+  const stopped=d<2.32&&hurt(0,g);
+  if(!stopped){g.mode='recover';g.hold=.95;}
+  return;
+ }
+ if(g.hold>0)return;
+ g.angle=angle(g.angle,Math.atan2(-dx,-dz),1-Math.exp(-dt*12));
+ if(d>2.68){
+  state.practiceCue='Geh wieder etwas näher an den Wächter.';
+  return;
+ }
+ if(phase===3&&p.counterTime>0)return;
+ if(phase===3){state.practiceStep=2;state.practiceCue='Konterfenster vorbei. Pariere noch einmal.';}
+ else state.practiceCue=phase===1?'Ausweichen, wenn der Ring hell aufleuchtet.':'Q oder Parade drücken, kurz bevor der Wächter trifft.';
+ g.mode='windup';g.hold=.78;
 }
 function tickTrial(dt){
+ if(state.practiceMode){tickPractice(dt);return;}
  stepGuards(dt);state.trialLeft=state.guardLeft;
  if(state.dead||state.trialLeft>0)return;
  if(state.trialWave<3){
@@ -608,7 +665,7 @@ function toTitle(){
  document.body.classList.remove('in-game');
 }
 function reset(saved=null){
- state.chapter='forest';state.constellation.length=0;scene.add(actor.object,heroShadow);
+ state.chapter='forest';state.practiceMode=false;state.practiceCue='';state.constellation.length=0;scene.add(actor.object,heroShadow);
  Object.assign(player,{x:HOME.x,z:HOME.z,y:land(HOME.x,HOME.z),angle:0,dx:0,dz:0,hp:100,hurt:0,attackAge:1,attackResolved:true,roll:0,rollCD:0,stagger:0,parryTime:0,parryCD:0,counterTime:0,counterTarget:null,parryFlash:0});
  for(const g of guards){g.x=g.homeX;g.z=g.homeZ;g.hp=g.maxHp;g.mode='watch';g.hold=0;g.wound=0;g.walk=false;}
  Object.assign(state,{won:false,dead:false,nRunes:0,opened:false,hp:100,elapsed:0,guardLeft:guards.length,near:'',zone:'Die Kohlenwacht'});
@@ -655,11 +712,12 @@ function setProfile(p){
  state.quality=qualitys[profile];const el=document.getElementById('quality-game');if(el)el.textContent='Grafik: '+state.quality;resize();updateHud=0;
 }
 const start=document.getElementById('start-game'),rest=document.getElementById('restart-game');
-for(const id of ['trial-game','trial-end'])document.getElementById(id).addEventListener('click',startTrial);
+for(const id of ['trial-game','trial-end'])document.getElementById(id).addEventListener('click',()=>startTrial(false));
+document.getElementById('practice-game').addEventListener('click',()=>startTrial(true));
 for(const id of ['trial-home','trial-exit'])document.getElementById(id).addEventListener('click',toTitle);
 start?.addEventListener('click',()=>{clearCheckpoint();triggerStart();});
 document.getElementById('continue-game').addEventListener('click',()=>triggerStart(checkpoint));
-rest?.addEventListener('click',()=>{if(state.chapter==='trial'){startTrial();return;}effects.startAudio?.();state.started=true;reset(checkpoint);});
+rest?.addEventListener('click',()=>{if(state.chapter==='trial'){startTrial(state.practiceMode);return;}effects.startAudio?.();state.started=true;reset(checkpoint);});
 for(const el of document.querySelectorAll('#quality-game,#graphics-setting,[data-quality-toggle]'))el.addEventListener('click',()=>setProfile((profile+1)%3));
 canvas.addEventListener('wheel',e=>{if(state.started&&!input.pause){e.preventDefault();cameraZoom=clamp(cameraZoom+e.deltaY*.0011,.82,1.38);}}, {passive:false});
 window.addEventListener('resize',resize);
@@ -672,7 +730,7 @@ function sim(dt){
  if(input.interact)next();
  input.attack=input.interact=input.dodge=input.parry=false;
  if(state.chapter==='forest'&&state.opened&&player.z<-53.2&&player.z>-57&&Math.abs(player.x)<2.20)enterCourt();
- state.hp=player.hp;state.zone=state.chapter==='trial'?'Nachtprobe':state.chapter==='court'?'Der Sternenhof':zone(player.x,player.z);state.stamina=1-player.rollCD/.88;state.parryReady=1-player.parryCD/PARRY_CD;state.counterReady=player.counterTime>0;
+ state.hp=player.hp;state.zone=state.chapter==='trial'?(state.practiceMode?'Training':'Nachtprobe'):state.chapter==='court'?'Der Sternenhof':zone(player.x,player.z);state.stamina=1-player.rollCD/.88;state.parryReady=1-player.parryCD/PARRY_CD;state.counterReady=player.counterTime>0;
  closest=nearest();
  state.near=closest?.kind==='relic'?'Relikt bergen':closest?.kind==='sign'?'Zeichen „'+closest.p.name+'“ berühren':closest?.kind==='altar'?(state.constellation.length===3?'Sternenaltar entzünden':'Inschrift des Altars lesen'):closest?.kind==='camp'?'Am Lagerfeuer rasten':closest?.kind==='gate'?(state.opened?'Durch die Pforte treten':state.nRunes===3?BOSS.mode==='fallen'?'Mondpforte öffnen':'Mondhirsch besiegen':'Mondpforte untersuchen'):closest?.kind==='rune'?(runeGuarded(closest.i)?'Rune durch Wächter gebunden':'Rune bergen'):'';
  if(messageT>0){messageT-=dt;if(messageT<=0)state.message='';}
@@ -700,9 +758,9 @@ function display(t,dt){
   if(g.hp<=0)g.hold-=dt;
   g.body.object.position.set(g.x,challenge?0:land(g.x,g.z),g.z);
   g.body.object.rotation.y=g.angle;
-  g.body.update({moving:g.walk,load:g.mode==='windup'?1-clamp(g.hold/.58,0,1):0,lunge:g.mode==='recover'?clamp((g.hold-.70)/.28,0,1):0,hurt:g.wound,dead:g.hp<=0},dt,t);
+  g.body.update({moving:g.walk,load:g.mode==='windup'?1-clamp(g.hold/(state.practiceMode?.78:.58),0,1):0,lunge:g.mode==='recover'?clamp((g.hold-.70)/.28,0,1):0,hurt:g.wound,dead:g.hp<=0},dt,t);
   g.warning.visible=g.hp>0&&g.mode==='windup';
-  if(g.warning.visible){g.warning.position.set(g.x,(challenge?0:land(g.x,g.z))+.12,g.z);g.warning.scale.setScalar(3.9+.45*Math.sin(t*22));}
+  if(g.warning.visible){g.warning.position.set(g.x,(challenge?0:land(g.x,g.z))+.12,g.z);g.warning.scale.setScalar(3.9+.45*Math.sin(t*22));if(state.practiceMode){g.warning.material.opacity=g.hold<=.29?1:.48;g.warning.material.color.setHex(g.hold<=.29?0xffd690:0xeba76b);}else{g.warning.material.opacity=.81;g.warning.material.color.setHex(0xeba76b);}}
  }
  if(challenge){trial.update(t,[],state.won);placeCamera(1-Math.exp(-dt*13));return;}
  sidePlaces.update(t,player.x,player.z,state.relics);

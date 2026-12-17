@@ -51,6 +51,7 @@ export function setupUI(){
   function toggleMap(){if(isTrial)return;if(screen==='play')show('map');else if(screen==='map')show('play');}
   $('map-game').addEventListener('click',toggleMap);
   $('map-back').addEventListener('click',toggleMap);
+  $('practice-game').addEventListener('click',()=>show('play'));
   $('trial-game').addEventListener('click',()=>show('play'));
   $('trial-end').addEventListener('click',()=>show('play'));
   $('trial-home').addEventListener('click',()=>show('title'));
@@ -167,10 +168,22 @@ export function setupUI(){
       setText($('ash-rune-text'),runes+' / 3 Runen');
     }
     isTrial=state.chapter==='trial';
-    hide($('ash-trial'),!isTrial);hide($('map-game'),isTrial);hide($('trial-exit'),!isTrial);
+    const practice=isTrial&&state.practiceMode;
+    hide($('ash-trial'),!isTrial||practice);hide($('ash-practice'),!practice);
+    hide($('map-game'),isTrial);hide($('trial-exit'),!isTrial);
     hide($('ash-runes'),isTrial);hide($('ash-interact'),isTrial);
     const clock=s=>{const t=Math.max(0,Number(s)||0);return Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0');};
-    if(isTrial){
+    if(practice){
+     const n=Math.min(3,state.practiceStep);
+     const phases=[
+      ['Schwertschlag','Geh nah an den Wächter und triff ihn mit deinem Schwert.'],
+      ['Ausweichen','Wenn der Warnring leuchtet, weiche mit Umschalt oder der Ausweichtaste aus.'],
+      ['Parade','Bleib vor dem Wächter. Drücke Q oder Parade kurz vor dem Treffer.'],
+      ['Konter','Triff den benommenen Wächter, solange der Konter bereit ist.']
+     ];
+     setText($('ash-practice-stage'),phases[n][0]);setText($('ash-practice-count'),(n+1)+' / 4');
+     setText($('ash-practice-task'),state.practiceCue||phases[n][1]);
+    }else if(isTrial){
      setText($('ash-trial-time'),clock(state.elapsed));
      setText($('ash-trial-wave'),'Welle '+state.trialWave+'/3 · '+state.trialLeft+' verbleibend');
     }
@@ -181,6 +194,11 @@ export function setupUI(){
       const secs=Math.max(0,Math.round(state.finalTime||0));
       const time=secs?' Zeit: '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')+' min.':'';
       hide($('trial-end'),!win||isTrial);hide($('trial-home'),!isTrial);
+      if(practice){
+        setText($('ash-end-name'),'Training abgeschlossen');
+        setText($('ash-end-text'),'Schlag, Ausweichen, Parade und Konter geschafft. Dein Story-Spielstand ist unverändert.');
+        setText($('restart-game'),'Training wiederholen');show('end');return;
+      }
       if(isTrial){
         const best=state.trialBest?' Bestzeit im Browser: '+clock(state.trialBest)+'.':'';
         setText($('ash-end-text'),win?'Drei Wellen geschafft. Zeit: '+clock(state.finalTime)+'.'+best:'Du bist in Welle '+state.trialWave+' gefallen.'+best);
