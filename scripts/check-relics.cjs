@@ -2,11 +2,11 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs/promises');
 const {pathToFileURL}=require('node:url');
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'/opt/codex/runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright-core');
 (async()=>{
  const root=path.resolve(process.argv[2]||'aschenhain-game'),out=path.resolve(process.argv[3]||'/tmp/ash05');
  await fs.mkdir(out,{recursive:true});
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||path.resolve('node_modules/.cache/chromium'),headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--no-sandbox','--disable-background-networking']});
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||path.resolve('hemland-runtime/tmp/chromium'),headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--no-sandbox','--disable-background-networking']});
  try{
   const page=await browser.newPage({viewport:{width:960,height:600}});
   const errors=[],network=[];
@@ -33,7 +33,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');
   }
   await page.keyboard.press('KeyM');
   await page.waitForFunction(()=>document.querySelectorAll('.atlas-side.done').length===3);
-  assert.match(await page.locator('#atlas-hint').innerText(),/3\/3 Relikte/);
+  assert.match(await page.locator('#atlas-hint').innerText(),/3\/4 Relikte/);
   await page.reload();await page.locator('#continue-game').click();
   await page.waitForFunction(()=>window.__aschenhain.state.relics.size===3);
   assert.deepEqual(await page.evaluate(()=>{const G=window.__aschenhain;return [G.state.nRunes,G.state.maxHp,G.player.hp,G.player.z];}),[0,124,124,48]);

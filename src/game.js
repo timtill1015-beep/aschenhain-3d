@@ -5,7 +5,7 @@ import { makeHero, makeGuard } from './actors.js';
 import { makeEffects } from './effects.js';
 import { setupUI } from './ui.js';
 import { buildCourt } from './court.js';
-import { relicSites,buildRelics } from './relics.js';
+import { relicSites,buildRelics,floodGlyphs } from './relics.js';
 import { caveLayout,caveEntrance,buildCave } from './cave.js';
 
 const canvas=document.getElementById('game'), TAU=Math.PI*2;
@@ -60,6 +60,8 @@ const camera=new T.PerspectiveCamera(54,1,.25,112);
 const relics=relicSites(),cavePoints=caveLayout();
 const world=buildTerrain(T,scene,land,{lite:touch,extraSites:[...relics,cavePoints.entrance]})||{},ruins=buildRuins(T,scene,land)||{};
 const sidePlaces=buildRelics(T,scene,land,relics);
+const floodIndex=relics.findIndex(p=>p.puzzle==='flood'), floodSigns=floodGlyphs(relics[floodIndex]);
+const floodOrder=[0,1,2], floodProgress=[];
 const mineMouth=caveEntrance(T,scene,land,cavePoints.entrance);
 const effects=makeEffects(T,scene,land);
 const ui=setupUI(),input=ui.input;
@@ -201,7 +203,7 @@ const waypointList=[
  ...runeSpots.map((p,i)=>({...p,status:()=>state.collected.has(i)?'Rune geborgen':'Rune noch offen',hint:'Die Wächter beim Schrein binden seine Rune.'})),
  {...GATE,name:'Mondpforte',status:()=>state.opened?'Offen':state.nRunes+'/3 Runen',hint:'Drei Runen öffnen den Weg zum Mondhirsch.'},
  {...camp,name:'Kohlenwacht',status:()=>'',hint:'Am Feuer kannst du rasten und dich heilen.'},
- ...relics.map((p,i)=>({...p,status:()=>state.relics.has(i)?'Relikt geborgen':state.discoveries.has(i)?'Entdeckt':'Unerkundet',hint:'Hier wartet ein Relikt. Beim Bergen erhältst du +8 Max-LP.'})),
+ ...relics.map((p,i)=>({...p,status:()=>state.relics.has(i)?'Relikt geborgen':state.discoveries.has(i)?'Entdeckt':'Unerkundet',hint:p.puzzle?'Vor dem Altar stehen drei Wasserzeichen.':'Hier wartet ein Relikt. Beim Bergen erhältst du +8 Max-LP.'})),
  {...cavePoints.entrance,name:'Erlenstollen',visible:()=>state.mineFound,status:()=>state.mineLoot?'Wurzelherz geborgen':'Entdeckt',hint:'Im Stollen wartet ein Schleusenrätsel.'}
 ];
 let waypoint=null,selectedTargetSignature='';
@@ -274,7 +276,7 @@ function drawAtlas(){
   return;
  }
  for(const [i,[tag,dot]] of sideMarks.entries()){tag.classList.toggle('unexplored',!state.discoveries.has(i));dot.classList.toggle('done',state.relics.has(i));}
- document.getElementById('atlas-hint').textContent+=' · '+state.relics.size+'/3 Relikte';
+ document.getElementById('atlas-hint').textContent+=' · '+state.relics.size+'/'+relics.length+' Relikte';
  mineMark.style.display=state.mineFound?'':'none';mineMark.firstElementChild.classList.toggle('done',state.mineLoot);
  const you=document.getElementById('ash-atlas-you');
  you.setAttribute('cx',player.x.toFixed(1));you.setAttribute('cy',player.z.toFixed(1));
@@ -342,6 +344,10 @@ function nearest(){
   const d=(p.x-player.x)**2+(p.z-player.z)**2;
   if(!state.relics.has(i)&&d<best&&d<2.65**2){best=d;hit={kind:'relic',p,i};}
  }
+ if(!state.relics.has(floodIndex)&&floodProgress.length<3)for(const [i,p] of floodSigns.entries()){
+  const d=(p.x-player.x)**2+(p.z-player.z)**2;
+  if(d<best&&d<2.10**2){best=d;hit={kind:'flood-sign',p,i};}
+ }
  const e=cavePoints.entrance,ed=(e.x-player.x)**2+(e.z+1-player.z)**2;
  if(ed<best&&ed<2.7**2){best=ed;hit={kind:'mine-entry',p:e};}
  const d=(GATE.x-player.x)**2+(GATE.z+1.6-player.z)**2;
@@ -385,7 +391,20 @@ function next(){
   notice(state.constellation.length===3?'Der Sternenaltar ist erwacht.':target.p.name+' leuchtet. '+state.constellation.length+'/3 Zeichen.',4);
   return true;
  }
+ if(target.kind==='flood-sign'){
+  if(floodProgress.includes(target.i)){notice('Das Zeichen leuchtet bereits.',2);return false;}
+  if(floodOrder[floodProgress.length]!==target.i){
+   floodProgress.length=0;effects.sound?.('hit');notice('Die Zeichen erlöschen. Lies die Inschrift am Altar.',3.8);return false;
+  }
+  floodProgress.push(target.i);playFx('parry',target.p.x,land(target.p.x,target.p.z)+1.4,target.p.z);
+  notice(floodProgress.length===3?'Der Gezeitenstein erhebt sich über dem Altar.':target.p.name+' leuchtet. '+floodProgress.length+'/3 Zeichen.',4);
+  return true;
+ }
  if(target.kind==='relic'){
+  if(target.p.puzzle&&floodProgress.length!==3){
+   notice('„Erst hebt sich die Welle. Dann beugt sich das Schilf. Zuletzt bleibt der Stein.“',7);
+   return true;
+  }
   state.relics.add(target.i);state.discoveries.add(target.i);
   player.maxHp=state.maxHp=maxLife();player.hp=Math.min(player.maxHp,player.hp+22);
   state.hp=player.hp;playFx('rune',target.p.x,land(target.p.x,target.p.z)+1.1,target.p.z);
@@ -771,7 +790,7 @@ function reset(saved=null){
  Object.assign(state,{won:false,dead:false,nRunes:0,opened:false,hp:100,elapsed:0,guardLeft:guards.length,near:'',zone:'Die Kohlenwacht'});
  Object.assign(BOSS,{hp:BOSS.maxHp,mode:'dormant',hold:0,wound:0,turn:0,angle:0,attack:'wave'});
  Object.assign(state,{bossMode:BOSS.mode,bossHp:BOSS.hp});
- waypoint=null;state.collected.clear();state.relics.clear();state.discoveries.clear();player.maxHp=state.maxHp=100;input.pause=false;input.x=0;input.z=0;input.attack=input.dodge=input.interact=input.parry=false;
+ waypoint=null;floodProgress.length=0;state.collected.clear();state.relics.clear();state.discoveries.clear();player.maxHp=state.maxHp=100;input.pause=false;input.x=0;input.z=0;input.attack=input.dodge=input.interact=input.parry=false;
  finishT=0;closest=null;
  if(saved){
   for(const i of saved.runes)state.collected.add(i);
@@ -834,7 +853,7 @@ function sim(dt){
  if(state.chapter==='forest'&&state.opened&&player.z<-53.2&&player.z>-57&&Math.abs(player.x)<2.20)enterCourt();
  state.hp=player.hp;state.zone=state.chapter==='cave'?'Der Erlenstollen':state.chapter==='trial'?(state.practiceMode?'Training':'Nachtprobe'):state.chapter==='court'?'Der Sternenhof':zone(player.x,player.z);state.stamina=1-player.rollCD/.88;state.parryReady=1-player.parryCD/PARRY_CD;state.counterReady=player.counterTime>0;
  closest=nearest();
- state.near=closest?.kind==='mine-entry'?'Erlenstollen betreten':closest?.kind==='mine-exit'?'An die Oberfläche':closest?.kind==='mine-lever'?closest.p.name+' ziehen':closest?.kind==='mine-loot'?'Wurzelherz bergen':closest?.kind==='relic'?'Relikt bergen':closest?.kind==='sign'?'Zeichen „'+closest.p.name+'“ berühren':closest?.kind==='altar'?(state.constellation.length===3?'Sternenaltar entzünden':'Inschrift des Altars lesen'):closest?.kind==='camp'?'Am Lagerfeuer rasten':closest?.kind==='gate'?(state.opened?'Durch die Pforte treten':state.nRunes===3?BOSS.mode==='fallen'?'Mondpforte öffnen':'Mondhirsch besiegen':'Mondpforte untersuchen'):closest?.kind==='rune'?(runeGuarded(closest.i)?'Rune durch Wächter gebunden':'Rune bergen'):'';
+ state.near=closest?.kind==='mine-entry'?'Erlenstollen betreten':closest?.kind==='mine-exit'?'An die Oberfläche':closest?.kind==='mine-lever'?closest.p.name+' ziehen':closest?.kind==='mine-loot'?'Wurzelherz bergen':closest?.kind==='flood-sign'?closest.p.name+' berühren':closest?.kind==='relic'?(closest.p.puzzle&&floodProgress.length<3?'Inschrift lesen':'Relikt bergen'):closest?.kind==='sign'?'Zeichen „'+closest.p.name+'“ berühren':closest?.kind==='altar'?(state.constellation.length===3?'Sternenaltar entzünden':'Inschrift des Altars lesen'):closest?.kind==='camp'?'Am Lagerfeuer rasten':closest?.kind==='gate'?(state.opened?'Durch die Pforte treten':state.nRunes===3?BOSS.mode==='fallen'?'Mondpforte öffnen':'Mondhirsch besiegen':'Mondpforte untersuchen'):closest?.kind==='rune'?(runeGuarded(closest.i)?'Rune durch Wächter gebunden':'Rune bergen'):'';
  if(messageT>0){messageT-=dt;if(messageT<=0)state.message='';}
 }
 function display(t,dt){
@@ -869,7 +888,7 @@ function display(t,dt){
  }
  if(challenge){trial.update(t,[],state.won);placeCamera(1-Math.exp(-dt*13));return;}
  mineMouth.visible=(player.x-cavePoints.entrance.x)**2+(player.z-cavePoints.entrance.z)**2<49**2;
- sidePlaces.update(t,player.x,player.z,state.relics);
+ sidePlaces.update(t,player.x,player.z,state.relics,floodProgress);
  drawBoss(t,dt);
  fire.rotation.y=t*1.35;fire.scale.y=1.13+.19*Math.sin(t*13.8)+.11*Math.sin(t*23.9);
  fire.position.y=.70+.075*Math.sin(t*12.7);heart.rotation.y=-t*1.7;

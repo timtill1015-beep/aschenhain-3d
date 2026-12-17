@@ -1,8 +1,12 @@
+export function floodGlyphs(site){
+ return [[-3.8,.4,'Welle'],[3.8,.45,'Schilf'],[0,-4.45,'Stein']].map(([dx,dz,name])=>({x:site.x+dx,z:site.z+dz,dx,dz,name}));
+}
 export function relicSites(){
  return [
   {x:-40,z:31,name:'Erlenmühle',color:0x9ee0ed,relic:'Mühlensiegel',lore:'Die Müller versteckten Saatgut im Radkasten, als der Nebel ins Tal kam.'},
   {x:48,z:18,name:'Köhlerlager',color:0xffbb75,relic:'Glutkiesel',lore:'Das Lager hielt das letzte Feuer am Leben. Sein Rauch wies den Kindern den Heimweg.'},
-  {x:27,z:-53,name:'Rabenwarte',color:0xcfb4f4,relic:'Wächterschuppe',lore:'Von hier sah die letzte Wache das Sternenlicht hinter der Mondpforte.'}
+  {x:27,z:-53,name:'Rabenwarte',color:0xcfb4f4,relic:'Wächterschuppe',lore:'Von hier sah die letzte Wache das Sternenlicht hinter der Mondpforte.'},
+  {x:-39,z:-18,name:'Versunkener Schrein',color:0x69edc3,relic:'Gezeitenstein',puzzle:'flood',lore:'Die Fischer hüteten hier die erste Flamme, als der Erlenbach über die Ufer trat.'}
  ];
 }
 export function buildRelics(T,scene,land,sites){
@@ -64,7 +68,7 @@ export function buildRelics(T,scene,land,sites){
     const dx=2.7+j*.55;box(dx,h(dx,dz)+1.21,dz,.10,2.45,.10,tan);
     if(dz===1.65)item(blocks,dx,h(dx,2.72)+2.35,2.72,.46,.12,2.5,j%2?wood:tan,0,.16);
    }
-  }else{
+  }else if(!site.puzzle){
    wall(-4.4,-3.8,4.4,-3.8,12,j=>4+j%4);
    wall(-4.4,-3.8,-4.4,1.7,8,j=>8-j%4);
    wall(4.4,-3.8,4.4,1.15,7,j=>7-j%3);
@@ -78,6 +82,28 @@ export function buildRelics(T,scene,land,sites){
    for(let i=0;i<3;i++)box(0,h(0,-1.7+i*.47)+.10+i*.05,-1.7+i*.47,2.7,.23+i*.11,.48,gray);
    for(let j=0;j<7;j++)rock(-3+j*.97,2.9+(j%3)*.52,.40,dark);
   }
+  else{
+   for(let j=0;j<21;j++){
+    const a=Math.PI*j/10.5,dx=5.75*Math.sin(a),dz=5.55*Math.cos(a);
+    if(Math.abs(Math.atan2(dx,dz))<.57)continue;
+    const H=.28+.31*(j%4),Y=h(dx,dz);
+    box(dx,Y+H*.5,dz,1.53,H,.73,[0x485d56,0x596c63,0x62796a][j%3],a,.035*Math.sin(j));
+    box(dx,Y+H+.03,dz,1.48,.10,.80,0x546238,a);
+    solids.push({x:x+dx,z:z+dz,radius:.57});
+   }
+   for(const [i,p] of floodGlyphs(site).entries()){
+    const Y=h(p.dx,p.dz),hue=[0x408eaf,0x4c9d71,0xab9a84][i];
+    box(p.dx,Y+.24,p.dz,1.01,.50,.96,dark);
+    drum(p.dx,Y+.71,p.dz,.36,.78,hue);
+    drum(p.dx,Y+1.11,p.dz,.30,.15,gray);
+    solids.push({x:p.x,z:p.z,radius:.57});
+   }
+   const az=-3.0,ax=3.0,base=h(ax,az);
+   for(const side of [-1,1]) for(let j=0;j<4;j++)box(ax+side*1.05,base+.24+j*.43,az,.51,.45,.65,j%2?dark:gray);
+   for(let j=0;j<9;j++){const a=j*Math.PI/8;box(ax+Math.cos(a)*1.10,base+1.71+Math.sin(a)*1.10,az,.50,.34,.68,0x637670,0,a);}
+   for(let j=0;j<13;j++){const dx=1.5*Math.sin(j*2.7),dz=.85+j*.34;box(dx,h(dx,dz)+.035,dz,.75,.115,.48,j%2?0x637a6d:gray,j*.63);}
+   for(let j=0;j<12;j++){const side=j%2?1:-1,dx=side*(2.5+.55*Math.sin(j*3)),dz=1+j*.29;rock(dx,dz,.26+(j%3)*.10,0x406352);}
+  }
   drum(0,.29,0,.86,.61,gray);drum(0,.69,0,.63,.24,0xa29170);
   solids.push({x,z,radius:.64});
   batch(g,new T.BoxGeometry(1,1,1),blocks);
@@ -87,13 +113,24 @@ export function buildRelics(T,scene,land,sites){
   glow.position.y=1.35;g.add(glow);
   const light=new T.Mesh(new T.RingGeometry(.69,.75,24),new T.MeshBasicMaterial({color,side:T.DoubleSide}));
   light.position.y=.79;light.rotation.x=-Math.PI*.5;g.add(light);
-  g.visible=false;return {g,glow,light,solids};
+  const glyphs=site.puzzle?floodGlyphs(site).map((p,i)=>{
+   const material=new T.MeshBasicMaterial({color:[0x72dafa,0x95e7a5,0xf5c797][i]});
+   const signal=new T.Mesh(new T.OctahedronGeometry(.22,0),material);
+   signal.position.set(p.dx,h(p.dx,p.dz)+1.42,p.dz);g.add(signal);return signal;
+  }):[];
+  g.visible=false;return {g,glow,light,solids,glyphs};
  });
- return {solids:entries.flatMap(e=>e.solids),update(t,px,pz,found){
+ return {solids:entries.flatMap(e=>e.solids),update(t,px,pz,found,progress=[]){
   for(const [i,e] of entries.entries()){
    const p=sites[i];e.g.visible=(px-p.x)**2+(pz-p.z)**2<45**2;
    if(!e.g.visible)continue;
-   const alive=!found.has(i);e.glow.visible=e.light.visible=alive;
+   const alive=!found.has(i),unlocked=e.glyphs.length===0||progress.length===3;
+   e.glow.visible=e.light.visible=alive&&unlocked;
+   for(const [j,glyph] of e.glyphs.entries()){
+    const lit=progress.includes(j)||!alive;
+    glyph.scale.setScalar(lit?1.34+.16*Math.sin(t*5+j):.67);
+    glyph.rotation.y=t*(lit?1.2:.26)+j;
+   }
    if(alive){e.glow.rotation.set(t*.48,t*1.04,0);e.glow.position.y=1.39+.22*Math.sin(t*2.4+i);}
   }
  }};

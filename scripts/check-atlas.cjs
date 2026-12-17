@@ -17,7 +17,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');
   await activate('#start-game');
   const map=async()=>{if(touch)await activate('#map-game');else await p.keyboard.press('KeyM');await p.locator('#ash-destination option').first().waitFor({state:'attached'});};
   await map();
-  assert.equal(await p.locator('#ash-destination option').count(),9);
+  assert.equal(await p.locator('#ash-destination option').count(),10);
   const box=await p.locator('#ash-atlas-controls').boundingBox();
   assert.ok(box.y>=0&&box.y+box.height<=height,`Clipped controls for ${name}: ${JSON.stringify(box)}`);
   if(!touch){
@@ -37,7 +37,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');
   await p.waitForFunction(()=>document.querySelector('#ash-nav').textContent.includes('Ziel erreicht'));
   await p.evaluate(()=>{const G=window.__aschenhain,{x,z}=G.cavePoints.entrance;Object.assign(G.player,{x,z,y:G.land(x,z)});});
   await p.waitForFunction(()=>window.__aschenhain.state.mineFound);
-  await map();await p.locator('#ash-destination option[value="8"]').waitFor({state:'attached'});
+  await map();await p.locator('#ash-destination option[value="9"]').waitFor({state:'attached'});
   assert.equal(await p.locator('#ash-destination').inputValue(),'5');
   await p.locator('#ash-destination').selectOption('');
   assert.equal(await p.locator('#ash-atlas-waypoint').getAttribute('visibility'),'hidden');

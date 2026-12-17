@@ -33,6 +33,10 @@ gestrichelte Linie zeigt die Luftlinie, keinen begehbaren Pfad. Der
 Kompass führt dich zum gewählten Ort, bis du wieder auf „Automatisch“
 schaltest. Der Erlenstollen wird erst nach der Entdeckung auswählbar.
 
+Am Erlenbach steht der **Versunkene Schrein**. Lies den verwitterten
+Altar und aktiviere seine drei Zeichen in der richtigen Reihenfolge.
+Der Gezeitenstein ist das vierte Relikt und gibt +8 maximale LP.
+
 ## Spielen
 
 **Aschenhain.html** herunterladen und in einem Browser mit WebGL 2 öffnen.
