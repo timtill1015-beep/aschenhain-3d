@@ -2,7 +2,7 @@
  * Aschenhain — deterministic terrain and forest; no runtime media requests.
  * Scene coordinates in metres (Y up). The supplied height function is authoritative.
  */
-export function buildTerrain(T, scene, land, {lite=false, extraSites=[]}={}) {
+export function buildTerrain(T, scene, land, {lite=false, extraSites=[], warmth=null}={}) {
   const group = new T.Group(); group.name = 'Aschenhain / Forst, Pfade und Erlenbach'; scene.add(group);
   const M = 74, N = lite?76:112, cell = 2*M/N, PI2 = Math.PI * 2;
   let seed = 0x7d8722df;
@@ -106,7 +106,8 @@ export function buildTerrain(T, scene, land, {lite=false, extraSites=[]}={}) {
   const streamW=z=>1.50+.32*Math.sin(z*.11+.6)+.28*Math.sin(z*.051-1.6);
   const streamD=(x,z)=>Math.abs(x-streamX(z))-streamW(z);
   const focusSun=(x,z)=>.5+.25*Math.sin(x*.056+z*.035)+.20*Math.cos(z*.10-x*.071);
-  const dirt=C(0x80664c), mortar=C(0x574b3e), floorTeal=C(0x233d34), floorDusk=C(0x343e31), moss=C(0x4d6350), mud=C(0x365450);
+  const dirt=C(0x87613e), mortar=C(0x5d5643), floorTeal=C(0x263e2f), floorDusk=C(0x495136), moss=C(0x607a40), mud=C(0x345149);
+  const ochre=C(0xb78a58), leafLitter=C(0x66543a), flame=C(0xba6b36);
   const groundColor=C(0xffffff);
   function terrGrain(){
     const n=128, rg=new Uint8Array(n*n*4);
@@ -120,8 +121,10 @@ export function buildTerrain(T, scene, land, {lite=false, extraSites=[]}={}) {
     for(let i=0;i<n*n;i++){
       const x=i%n,z=(i/n)|0;
       const n0=octave(0,x,z),n1=octave(1,x,z),n2=octave(2,x,z);
-      const p=clamp(.68+n0*.113+n1*.083+n2*.088+rand()*.05-(n2>.89?.18:0));
-      rg[i*4]=(p*255)|0; rg[i*4+1]=(p*255)|0;rg[i*4+2]=(p*255)|0;rg[i*4+3]=255;
+      const scatter=rand(), speck=n2>.74&&scatter>.49?.21:scatter<.10?-.13:0;
+      const p=clamp(.49+n0*.06+n1*.25+n2*.26+scatter*.12+speck);
+      const fleck=n2>.70?n1*.09:0;
+      rg[i*4]=(clamp(p+fleck)*255)|0; rg[i*4+1]=(p*255)|0;rg[i*4+2]=(clamp(p-fleck)*255)|0;rg[i*4+3]=255;
     }
     const tx=new T.DataTexture(rg,n,n,T.RGBAFormat);
     tx.colorSpace=T.NoColorSpace; tx.magFilter=T.LinearFilter;tx.minFilter=T.LinearMipmapLinearFilter; tx.generateMipmaps=true;
@@ -140,7 +143,13 @@ export function buildTerrain(T, scene, land, {lite=false, extraSites=[]}={}) {
     const occupation=Math.max(...shrines.map(([a,b,r])=>1-ease(r*.35,r*.90,Math.hypot(x-a,z-b))));
     groundColor.copy(floorTeal).lerp(floorDusk,field).lerp(moss,clamp(grit*.52+field*.18)).lerp(mud,wet*.76);
     groundColor.lerp(mortar,(.35+grit*.4)*occupation).lerp(dirt,path*.9*(.88+.12*grit)).multiplyScalar(.86+.20*rand());
-    cb.push(groundColor.r,groundColor.g,groundColor.b);pb.push(x,y,z);uv.push(x*.79,z*.79);
+    const carpet=.5+.25*Math.sin(x*.33+z*.39)+.25*Math.cos(x*.58-z*.43);
+    groundColor.lerp(leafLitter,carpet*(1-path)*.27).lerp(ochre,path*carpet*.18);
+    if(warmth){
+      const f=1-ease(.7,5.1,Math.hypot(x-warmth.x,z-warmth.z));
+      groundColor.lerp(flame,f*.55).multiplyScalar(1+f*.23);
+    }
+    cb.push(groundColor.r,groundColor.g,groundColor.b);pb.push(x,y,z);uv.push(x*.37,z*.37);
     if(i<N&&j<N){
       const a=k,b=k+1,c=k+N+1,d=c+1;
       ib.push(a,c,b,b,c,d);
@@ -150,7 +159,7 @@ export function buildTerrain(T, scene, land, {lite=false, extraSites=[]}={}) {
   meshGround.setAttribute('color',new T.Float32BufferAttribute(cb,3));
   meshGround.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   meshGround.setIndex(ib);meshGround.computeVertexNormals();
-  const stoneGround=mat({map:terrGrain(),emissive:0x12251e,emissiveIntensity:.23});
+  const stoneGround=mat({map:terrGrain(),emissive:0x14261e,emissiveIntensity:.075});
   // Keep the original shared positions and full-world normals at every tile edge.
   // Only indices and bounds differ, so seams cannot open and the distant tiles
   // are not submitted when they sit outside the camera frustum.
@@ -277,7 +286,7 @@ export function buildTerrain(T, scene, land, {lite=false, extraSites=[]}={}) {
   stats.streamMeters=2*M;
 
   // Smooth but irregular facets, whorled pine crowns, and rim-lighter needles.
-  const barkWarm=C(0x5a4a39),barkInk=C(0x302a2a), pineTeal=C(0x2d594d),pinelime=C(0x637b54),pineInk=C(0x1e3630);
+  const barkWarm=C(0x5a4a39),barkInk=C(0x302a2a), pineTeal=C(0x285947),pinelime=C(0x7d8c50),pineInk=C(0x182f2a);
   function bark(b, rings, sides, shade=barkWarm){
     for(let ring=0;ring<rings.length-1;ring++){
       const [A,Q]=[rings[ring],rings[ring+1]];
@@ -299,9 +308,9 @@ export function buildTerrain(T, scene, land, {lite=false, extraSites=[]}={}) {
         w=r*(1-.83*f)*range(.84,1.13), c=[rx,y+.231-.082*f,rz], ang=range(0,PI2);
       const ring=[],mid=[];
       for(let i=0;i<sides;i++) {
-        const a=i/sides*PI2+ang,R=w*range(.75,1.13);
+        const a=i/sides*PI2+ang,R=w*range(.80,1.12)*(i%2?.78:1.13);
         const x=Math.cos(a),z=Math.sin(a);
-        ring.push([rx+x*R,y+range(-.026,.018),rz+z*R]);
+        ring.push([rx+x*R,y+range(-.026,.018)+(i%2?.020:-.009),rz+z*R]);
         mid.push([rx+x*R*range(.56,.75),y+.081+range(-.012,.03),rz+z*R*.65]);
       }
       for(let i=0;i<sides;i++) {
@@ -314,7 +323,12 @@ export function buildTerrain(T, scene, land, {lite=false, extraSites=[]}={}) {
     }
     return geo(b);
   }
-  const pineList=[[],[],[]], reserve=[], forestMat=mat({emissive:0x182b1e,emissiveIntensity:.22});
+  const pineList=[[],[],[]], reserve=[], forestMat=mat({emissive:0x172b22,emissiveIntensity:.12,alphaHash:true});
+  // Only camera-adjacent foliage fades; keep instancing and opaque depth order.
+  forestMat.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <alphahash_fragment>',
+      'diffuseColor.a *= smoothstep(2.6, 6.5, length(vViewPosition));\n#include <alphahash_fragment>');
+  };
   for(let i=0; i<6800 && stats.trees<344; i++){
     const x=range(-M+1,M-1),z=range(-M+1,M-1);
     const f=focusSun(x,z), close=dist(x,z,segments)<4.0, edge=Math.max(Math.abs(x),Math.abs(z))>57;
@@ -332,6 +346,26 @@ export function buildTerrain(T, scene, land, {lite=false, extraSites=[]}={}) {
     reserve.push([x,z,w]);solids.push({x,z,radius:Ht*.022+.07});stats.trees++;
   }
   pineList.forEach((p,i)=>batch('Kiefern / Kronenform '+(i+1),pine(i),forestMat,p,{cast:true,receive:true}));
+  // Bake tree clumps directly into the shared ground vertex colors. The
+  // grid is bounded to each crown, so no additional texture or render pass.
+  const shade=new Float32Array(Y.length);
+  for(const tree of pineList.flat()){
+    const x=tree.x,z=tree.z,rx=tree.sx*.27,rz=tree.sz*.20,
+      ox=tree.sy*.27,oz=tree.sy*.17;
+    const minX=Math.max(0,Math.floor((x-rx+M)/cell)),maxX=Math.min(N,Math.ceil((x+ox+rx+M)/cell));
+    const minZ=Math.max(0,Math.floor((z-rz+M)/cell)),maxZ=Math.min(N,Math.ceil((z+oz+rz+M)/cell));
+    for(let j=minZ;j<=maxZ;j++)for(let i=minX;i<=maxX;i++){
+      const dx=coord(i)-x,dz=coord(j)-z,k=j*(N+1)+i;
+      const d=Math.hypot((dx-ox)/rx,(dz-oz)/rz),root=Math.hypot(dx,dz);
+      shade[k]=Math.max(shade[k],(1-ease(.22,1.05,d))*.40,(1-ease(.15,1.36,root))*.47);
+    }
+  }
+  const colors=meshGround.attributes.color;
+  for(let k=0;k<colors.count;k++){
+    const a=shade[k];
+    if(a>0)colors.setXYZ(k,colors.getX(k)*(1-a),colors.getY(k)*(1-a*.79),colors.getZ(k)*(1-a*.61));
+  }
+  colors.needsUpdate=true;
   // Pale deadwood with smaller, broken branches in the shadow of old pines.
   const sn=B();
   bark(sn,[[0,-.028,0,.043],[.018,.13,.012,.030],[.062,.61,.025,.018],[.072,.97,.082,.009]],6,C(0x766758));

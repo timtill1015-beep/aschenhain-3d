@@ -13,10 +13,10 @@ css="""html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#182
 #ash-nav i{font-style:normal;text-align:center;width:15px;font-size:17px;font-weight:800;line-height:18px}
 @media (max-width:520px){#ash-nav{top:calc(var(--top) + 62px);font-size:11px}}
 """ + (src/'ui.css').read_text()
-html="""<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aschenhain · Die Mondpforte</title><meta name="description" content="Ein kompaktes 3D-Fantasy-Abenteuer. Drei Runen und eine letzte Pforte."><meta name="theme-color" content="#17282a">{style}</head><body><canvas id="game" aria-label="3D-Fantasywelt Aschenhain"></canvas><noscript>Aschenhain benötigt JavaScript.</noscript>{ui}{entry}</body></html>"""
+html="""<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aschenhain 0.14 · Die Mondpforte</title><meta name="description" content="Ein kompaktes 3D-Fantasy-Abenteuer. Drei Runen und eine letzte Pforte."><meta name="theme-color" content="#17282a">{style}</head><body><canvas id="game" aria-label="3D-Fantasywelt Aschenhain"></canvas><noscript>Aschenhain benötigt JavaScript.</noscript>{ui}{entry}</body></html>"""
 escaped=lambda s:s.replace('</script','<\\/script')
 (repo/'style.css').write_text(css)
-(repo/'index.html').write_text(html.format(style='<link rel="stylesheet" href="./style.css">',ui=frag,entry='<script type="module" src="./src/game.js"></script>'))
+(repo/'index.html').write_text(html.format(style='<link rel="stylesheet" href="./style.css">',ui=frag,entry='<script type="module" src="./src/game.js?v=014"></script>'))
 three=(repo/'vendor'/'three.module.js').read_text()
 m=re.search(r'\nexport \{ (.+) \};\s*$',three)
 assert m
@@ -33,7 +33,7 @@ for module in ['terrain','ruins','actors','effects','ui','court','relics','cave'
     sections.append('const PART_'+module+'=(()=>{\n'+code.replace('export function ','function ')+'\nreturn {'+','.join(names)+'};})();')
 game=(src/'game.js').read_text()
 game=re.sub(r'^import \* as T .+?;\n','',game,flags=re.M)
-game=re.sub(r"^import (\{[^}]+\}) from '\./(\w+)\.js';",r'const \1=PART_\2;',game,flags=re.M)
+game=re.sub(r"^import (\{[^}]+\}) from '\./(\w+)\.js(?:\?v=\d+)?';",r'const \1=PART_\2;',game,flags=re.M)
 assert not re.search(r'^import ',game,re.M)
 sections.append('(()=>{\n'+game+'\n})();')
 license_text=(repo/'vendor'/'LICENSE-Three.txt').read_text()
